@@ -1,0 +1,27 @@
+{
+  "203.0.113.7": [
+    "brute_force"
+  ],
+  "198.51.100.23": [
+    "sql_injection"
+  ],
+  "192.0.2.44": [
+    "path_traversal"
+  ],
+  "198.51.100.77": [
+    "xss"
+  ],
+  "203.0.113.99": [
+    "scanner",
+    "error_spike",
+    "sensitive_probe"
+  ],
+  "192.0.2.88": [
+    "sensitive_probe"
+  ],
+  "203.0.113.150": [
+    "brute_force",
+    "error_spike",
+    "sql_injection"
+  ]
+}

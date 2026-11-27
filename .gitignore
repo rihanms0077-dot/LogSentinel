@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# Secrets and local settings (never upload these)
+.env
+*.env
+instance/
+
+# Databases and uploaded files
+*.db
+*.sqlite
+*.sqlite3
+uploads/
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

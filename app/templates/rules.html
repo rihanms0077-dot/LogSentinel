@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Custom rules{% endblock %}
+{% block content %}
+<h1>Custom detection rules</h1>
+<p class="muted">Add your own rules without writing code. A rule is built from fixed choices (a field, a condition, some text), so nothing you type is ever run as code. Rules apply to your own scans. After adding or changing rules, open a file and press <b>Re-scan</b>.</p>
+
+<div class="card">
+  <form method="post" novalidate>
+    {{ form.hidden_tag() }}
+    <div class="two">
+      <div><label>{{ form.name.label.text }}{{ form.name(placeholder="e.g. Admin page access") }}</label>
+        {% for e in form.name.errors %}<p class="err">{{ e }}</p>{% endfor %}</div>
+      <div><label>{{ form.severity.label.text }}{{ form.severity() }}</label></div>
+    </div>
+    <label>{{ form.kind.label.text }}{{ form.kind() }}</label>
+
+    <h4>Match rule: fill these</h4>
+    <div class="two">
+      <div><label>{{ form.field.label.text }}{{ form.field() }}</label></div>
+      <div><label>{{ form.operator.label.text }}{{ form.operator() }}</label></div>
+    </div>
+    <label>{{ form.value.label.text }}{{ form.value(placeholder="/wp-admin") }}</label>
+
+    <h4>Threshold rule: fill these</h4>
+    <div class="two">
+      <div><label>{{ form.status.label.text }}{{ form.status(placeholder="404") }}</label></div>
+      <div><label>{{ form.threshold.label.text }}{{ form.threshold(placeholder="20") }}</label></div>
+      <div><label>{{ form.window.label.text }}{{ form.window(placeholder="60") }}</label></div>
+      <div><label>{{ form.path_contains.label.text }}{{ form.path_contains() }}</label></div>
+    </div>
+    {{ form.submit(class="btn") }}
+  </form>
+</div>
+
+{% if rules %}
+<div class="card">
+<table>
+  <thead><tr><th>Rule</th><th>Severity</th><th>Condition</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+  {% for r in rules %}
+    <tr>
+      <td>{{ r.name }}</td>
+      <td><span class="tag {{ r.severity|lower }}">{{ r.severity }}</span></td>
+      <td>{{ r.describe() }}</td>
+      <td>{{ 'on' if r.enabled else 'off' }}</td>
+      <td class="right">
+        <form method="post" action="{{ url_for('rules.toggle_rule', rule_id=r.id) }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="link" type="submit">{{ 'Turn off' if r.enabled else 'Turn on' }}</button>
+        </form>
+        <form method="post" action="{{ url_for('rules.delete_rule', rule_id=r.id) }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="link" type="submit">Delete</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<div class="card center"><p>No custom rules yet.</p></div>
+{% endif %}
+{% endblock %}

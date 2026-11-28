@@ -1,0 +1,13 @@
+{
+  "203.0.113.7": [
+    "brute_force"
+  ],
+  "198.51.100.23": [
+    "sql_injection"
+  ],
+  "203.0.113.99": [
+    "scanner",
+    "error_spike",
+    "sensitive_probe"
+  ]
+}

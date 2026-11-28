@@ -53,7 +53,7 @@
   <div class="card center"><p>No attacks were found by the current rules.</p></div>
 {% endif %}
 {% for f in fixes %}
-<details class="card finding" id="fix-{{ f.item.key }}">
+<details class="card finding" id="fix-{{ loop.index0 }}">
   <summary><b>{{ f.item.name }}</b>
     <span class="muted">· {{ f.item.hits }} requests from {{ f.item.unique_ips }} IP{{ '' if f.item.unique_ips == 1 else 's' }}</span></summary>
   <h4>What this is</h4><p>{{ f.advice.what }}</p>

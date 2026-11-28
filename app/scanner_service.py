@@ -5,7 +5,17 @@ import json
 from sentinel import analyze, parse_file
 
 from .extensions import db
-from .models import StoredFinding, StoredIpRisk
+from .models import CustomRuleRow, IpListEntry, StoredFinding, StoredIpRisk
+
+
+def user_scan_settings(user_id: int):
+    """The user's whitelist, blocklist and enabled custom rules."""
+    entries = IpListEntry.query.filter_by(user_id=user_id).all()
+    whitelist = [e.ip for e in entries if e.kind == "whitelist"]
+    blocklist = [e.ip for e in entries if e.kind == "blocklist"]
+    rules = [r.to_rule_dict() for r in
+             CustomRuleRow.query.filter_by(user_id=user_id, enabled=True).all()]
+    return whitelist, blocklist, rules
 
 
 def scan_upload(upload, path: str) -> None:
@@ -24,7 +34,9 @@ def scan_upload(upload, path: str) -> None:
         upload.skipped_lines = skipped
         return
 
-    result = analyze(entries, skipped_lines=skipped)
+    whitelist, blocklist, rules = user_scan_settings(upload.user_id)
+    result = analyze(entries, whitelist=whitelist, blocklist=blocklist,
+                     custom_rules=rules, skipped_lines=skipped)
 
     upload.total_entries = result.total_entries
     upload.skipped_lines = result.skipped_lines
@@ -53,3 +65,25 @@ def scan_upload(upload, path: str) -> None:
         ))
     upload.status = "done"
     upload.error = None
+
+
+def rescan_upload(upload, path: str) -> None:
+    """Scan the stored file again with the current lists and rules.
+
+    Reviews you already made (confirmed / false positive, with notes) are kept
+    for findings that still exist.
+    """
+    kept = {(f.ip, f.rule_key, f.name): (f.status, f.review_note, f.reviewed_by_id,
+                                         f.reviewed_at) for f in upload.findings}
+    for row in list(upload.findings) + list(upload.ip_risks):
+        db.session.delete(row)
+    db.session.flush()
+    db.session.refresh(upload)
+
+    scan_upload(upload, path)
+    db.session.flush()
+
+    for f in StoredFinding.query.filter_by(upload_id=upload.id).all():
+        old = kept.get((f.ip, f.rule_key, f.name))
+        if old:
+            f.status, f.review_note, f.reviewed_by_id, f.reviewed_at = old

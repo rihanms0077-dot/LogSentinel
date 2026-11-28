@@ -69,7 +69,7 @@
         onClick: function (evt, elements) {
           if (!elements.length) { return; }
           var item = data.attack_summary[elements[0].index];
-          var box = document.getElementById("fix-" + item.key);
+          var box = document.getElementById("fix-" + elements[0].index);
           if (box) { box.open = true; box.scrollIntoView({ behavior: "smooth", block: "center" }); }
         },
         onHover: function (evt, elements) {
@@ -126,6 +126,7 @@
     .then(function (data) {
       build(data);
       // Redraw with the right colours if the computer switches dark/light.
+      document.addEventListener("themechange", function () { build(data); });
       if (window.matchMedia) {
         window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () { build(data); });
       }

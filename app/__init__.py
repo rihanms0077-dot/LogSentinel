@@ -21,14 +21,18 @@ def create_app(overrides: dict = None) -> Flask:
     login_manager.init_app(app)
     csrf.init_app(app)
 
-    from . import admin, auth, main
+    from . import admin, auth, main, review, rules
     app.register_blueprint(auth.bp)
     app.register_blueprint(main.bp)
+    app.register_blueprint(review.bp)
+    app.register_blueprint(rules.bp)
     app.register_blueprint(admin.bp)
 
     with app.app_context():
         from . import models  # noqa: F401  (registers the tables)
         db.create_all()
+        from .migrate import add_missing_columns
+        add_missing_columns()
 
     @app.template_filter("pretty_time")
     def pretty_time(value):

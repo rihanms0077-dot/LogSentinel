@@ -3,9 +3,9 @@
 A web-based log analysis system for detecting cyber attacks and suspicious
 activity in uploaded web-server logs. Sixth-semester BCA project.
 
-> **Status: Stage 3 of 8 complete (engine, web app, dashboard charts).**
-> Incidents and false-positive review, reports, alerts and hosting come in later
-> stages. Nothing here claims features that do not exist yet.
+> **Status: Stage 4 of 8 complete (engine, web app, dashboard, incidents and review).**
+> PDF/CSV reports, email alerts and hosting come in later stages. Nothing
+> here claims features that do not exist yet.
 
 ## Web app (Stage 2)
 
@@ -20,6 +20,15 @@ activity in uploaded web-server logs. Sixth-semester BCA project.
   status codes and risk levels. Click an attack-type bar to jump to what the
   problem is and how to fix it. Charts use Chart.js (MIT licence), bundled
   locally in `app/static/vendor/`, so no internet is needed.
+- **Incidents:** everything one IP did, in time order, as one attack story
+  (for example scan, then password guessing, then SQL injection), with a flag
+  when a login may have succeeded.
+- **False-positive review:** mark each finding as confirmed or false positive
+  with a note. Dismissed findings leave the incident score.
+- **IP whitelist / blocklist** and **custom rules** built from safe choices
+  (field, condition, text, or a count within a time window). No code or regex
+  from users is ever run. Press Re-scan to apply them; your reviews are kept.
+- Dark / Light mode button that remembers your choice.
 - Log content is always HTML-escaped, so an attack string in a log cannot run
   in your browser.
 
@@ -43,23 +52,32 @@ then open http://127.0.0.1:5000
 - Each finding includes evidence log lines, a MITRE ATT&CK technique,
   and recommended fixes
 - Generator for **synthetic** test logs with an answer key
-- 54 automated tests (engine and web app)
+- 80 automated tests (engine and web app)
 
 ## Run it on Windows
 
-You need Python 3.9 or newer. No extra packages are required for this stage.
+You need Python 3.9 or newer and Git.
 
-1. Unzip the project and open Command Prompt **inside** the `LogSentinel` folder.
-2. Generate the test log:
-   `python tools/generate_sample_logs.py`
-3. Run the tests:
-   `python -m unittest discover -s tests -v`
-4. Scan the log:
-   `python run_scan.py sample_logs/access.log`
-5. See the full explanations and fixes:
-   `python run_scan.py sample_logs/access.log --details`
+1. Download or clone the project and open Command Prompt **inside** the
+   `LogSentinel` folder.
+2. Create and activate a virtual environment, then install the packages:
+   ```
+   python -m venv venv
+   venv\Scripts\activate
+   python -m pip install -r requirements.txt
+   ```
+3. Check that everything is in place (also runs all the tests):
+   `python check_setup.py`
+4. Start the web app: `python run.py`, then open http://127.0.0.1:5000
+   and register. The first account becomes the administrator.
+5. Upload `sample_logs/access.log` or any file from `datasets/`.
 
-If `python` is not recognised, try `py` instead (for example `py run_scan.py ...`).
+Command-line scan (no web app needed):
+`python run_scan.py sample_logs/access.log --details`
+
+Run the tests only: `python -m unittest discover -s tests -v`
+
+If `python` is not recognised, try `py` instead.
 
 ## Project layout
 
@@ -69,6 +87,7 @@ sentinel/        detection engine (parser, rules, scoring, fixes)
 tools/           synthetic log generator
 tests/           automated tests
 sample_logs/     generated test data (simulated, not real)
+datasets/        more synthetic practice logs with answer keys
 run.py           starts the web app
 run_scan.py      command-line scan
 ```

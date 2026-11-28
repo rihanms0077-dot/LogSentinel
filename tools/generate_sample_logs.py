@@ -70,7 +70,7 @@ def _line(ip, ts, method, path, status, size, agent, referer="-"):
                 f'{status} {size} "{referer}" "{agent}"')
 
 
-def generate(seed: int = 42, start: datetime = None):
+def generate(seed: int = 42, start: datetime = None, normal_count: int = 1500):
     """Return (log_lines, expected) where expected maps attacker IP -> rule keys."""
     rng = random.Random(seed)
     start = start or datetime(2026, 11, 26, 9, 0, 0, tzinfo=IST)
@@ -79,7 +79,7 @@ def generate(seed: int = 42, start: datetime = None):
 
     # ---- Normal traffic: 40 visitors over 6 hours --------------------------
     visitors = [f"198.18.0.{n}" for n in range(10, 50)]
-    for _ in range(1500):
+    for _ in range(normal_count):
         ip = rng.choice(visitors)
         ts = start + timedelta(seconds=rng.randint(0, 6 * 3600))
         page = rng.choice(NORMAL_PAGES)

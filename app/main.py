@@ -116,12 +116,18 @@ def upload():
 def detail(upload_id):
     upload = _get_upload(upload_id)
     findings = (StoredFinding.query.filter_by(upload_id=upload.id).all())
-    findings.sort(key=lambda f: (SEVERITY_ORDER.get(f.severity, 3), -f.points, f.ip))
+    findings.sort(key=lambda f: (f.status == "false_positive",
+                                 SEVERITY_ORDER.get(f.severity, 3), -f.points, f.ip))
+    review_counts = {
+        "confirmed": sum(1 for f in findings if f.status == "confirmed"),
+        "false_positive": sum(1 for f in findings if f.status == "false_positive"),
+        "open": sum(1 for f in findings if f.status == "open"),
+    }
     risks = (StoredIpRisk.query.filter_by(upload_id=upload.id)
              .order_by(StoredIpRisk.score.desc(), StoredIpRisk.ip).all())
     advice = {f.rule_key: get_remediation(f.rule_key) for f in findings}
     return render_template("detail.html", upload=upload, findings=findings,
-                           risks=risks, advice=advice)
+                           risks=risks, advice=advice, review_counts=review_counts)
 
 
 @bp.route("/uploads/<int:upload_id>/delete", methods=["POST"])

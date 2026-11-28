@@ -1,7 +1,7 @@
 """LogSentinel detection engine: parse web server logs and detect attacks."""
 
 from .parser import LogEntry, parse_lines, parse_file
-from .detector import analyze, Settings, ScanResult, Finding
+from .detector import analyze, Settings, ScanResult, Finding, validate_custom_rule
 
 __all__ = [
     "LogEntry",
@@ -11,4 +11,5 @@ __all__ = [
     "Settings",
     "ScanResult",
     "Finding",
+    "validate_custom_rule",
 ]

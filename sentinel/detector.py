@@ -329,6 +329,11 @@ def _compile_custom(rule: dict) -> _CustomRule:
     raise ValueError("Rule type must be 'match' or 'threshold'.")
 
 
+def validate_custom_rule(rule: dict) -> None:
+    """Raise ValueError with a plain message if the rule is not allowed."""
+    _compile_custom(rule)
+
+
 def _custom_matches(rule: _CustomRule, entry: LogEntry, decoded_path: str) -> bool:
     """Plain, case-insensitive string comparison for a 'match' rule."""
     if rule.field == "path":

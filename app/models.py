@@ -125,7 +125,10 @@ class StoredFinding(db.Model):
     tactic = db.Column(db.String(60), nullable=True)
     evidence_json = db.Column(db.Text, nullable=True)
     notes_json = db.Column(db.Text, nullable=True)
-    status = db.Column(db.String(20), nullable=False, default="open")  # review comes later
+    status = db.Column(db.String(20), nullable=False, default="open")  # open / confirmed / false_positive
+    review_note = db.Column(db.String(300), nullable=True)
+    reviewed_by_id = db.Column(db.Integer, nullable=True)
+    reviewed_at = db.Column(db.DateTime, nullable=True)
 
     @property
     def evidence(self) -> list:
@@ -134,3 +137,47 @@ class StoredFinding(db.Model):
     @property
     def notes(self) -> list:
         return json.loads(self.notes_json or "[]")
+
+
+class IpListEntry(db.Model):
+    """An IP address a user has put on their whitelist or blocklist."""
+    __table_args__ = (db.UniqueConstraint("user_id", "ip", "kind", name="uq_user_ip_kind"),)
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    ip = db.Column(db.String(64), nullable=False)
+    kind = db.Column(db.String(10), nullable=False)          # whitelist / blocklist
+    note = db.Column(db.String(200), nullable=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+
+class CustomRuleRow(db.Model):
+    """A detection rule built from safe conditions (never code or regex)."""
+    __table_args__ = (db.UniqueConstraint("user_id", "name", name="uq_user_rule_name"),)
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    name = db.Column(db.String(80), nullable=False)
+    severity = db.Column(db.String(10), nullable=False, default="Medium")
+    kind = db.Column(db.String(10), nullable=False, default="match")   # match / threshold
+    field = db.Column(db.String(20), nullable=True)
+    operator = db.Column(db.String(20), nullable=True)
+    value = db.Column(db.String(200), nullable=True)
+    status = db.Column(db.Integer, nullable=True)
+    threshold = db.Column(db.Integer, nullable=True)
+    window = db.Column(db.Integer, nullable=True)
+    path_contains = db.Column(db.String(200), nullable=True)
+    enabled = db.Column(db.Boolean, nullable=False, default=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+    def to_rule_dict(self) -> dict:
+        return {"name": self.name, "severity": self.severity, "type": self.kind,
+                "field": self.field, "operator": self.operator, "value": self.value,
+                "status": self.status, "threshold": self.threshold,
+                "window": self.window, "path_contains": self.path_contains}
+
+    def describe(self) -> str:
+        if self.kind == "match":
+            return f"{self.field} {self.operator.replace('_', ' ')} \"{self.value}\""
+        text = f"{self.threshold}+ responses with status {self.status} within {self.window}s"
+        if self.path_contains:
+            text += f" (path contains \"{self.path_contains}\")"
+        return text

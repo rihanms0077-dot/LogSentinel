@@ -25,7 +25,7 @@
       <td>{{ u.high_count or 0 }}</td>
       <td>{{ u.medium_count or 0 }}</td>
       <td><span class="tag {{ u.status }}">{{ u.status }}</span></td>
-      <td class="right"><a href="{{ url_for('main.detail', upload_id=u.id) }}">View</a></td>
+      <td class="right"><a href="{{ url_for('main.detail', upload_id=u.id) }}">Findings</a>{% if u.status == "done" %} · <a href="{{ url_for('main.dashboard', upload_id=u.id) }}">Dashboard</a>{% endif %}</td>
     </tr>
   {% endfor %}
   </tbody>

@@ -3,10 +3,13 @@
 {% block content %}
 <div class="row between">
   <h1>{{ upload.original_name }}</h1>
+  <span>
+  {% if upload.status == "done" %}<a class="btn secondary" href="{{ url_for('main.dashboard', upload_id=upload.id) }}">Dashboard</a>{% endif %}
   <form method="post" action="{{ url_for('main.delete', upload_id=upload.id) }}" class="inline">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button class="btn danger" type="submit">Delete</button>
   </form>
+  </span>
 </div>
 
 <div class="card">

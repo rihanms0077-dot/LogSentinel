@@ -3,8 +3,8 @@
 A web-based log analysis system for detecting cyber attacks and suspicious
 activity in uploaded web-server logs. Sixth-semester BCA project.
 
-> **Status: Stage 2 of 8 complete (detection engine + web app foundation).**
-> Dashboard charts, incidents, reports, alerts and hosting come in later
+> **Status: Stage 3 of 8 complete (engine, web app, dashboard charts).**
+> Incidents and false-positive review, reports, alerts and hosting come in later
 > stages. Nothing here claims features that do not exist yet.
 
 ## Web app (Stage 2)
@@ -16,6 +16,10 @@ activity in uploaded web-server logs. Sixth-semester BCA project.
 - Upload an Apache/Nginx access log (.log or .txt, up to 20 MB). A SHA-256
   fingerprint is recorded, the detection engine runs, and the findings are
   saved with evidence, MITRE ATT&CK mapping and recommended fixes.
+- **Dashboard** per upload: traffic-over-time, attack types, riskiest IPs,
+  status codes and risk levels. Click an attack-type bar to jump to what the
+  problem is and how to fix it. Charts use Chart.js (MIT licence), bundled
+  locally in `app/static/vendor/`, so no internet is needed.
 - Log content is always HTML-escaped, so an attack string in a log cannot run
   in your browser.
 
@@ -39,7 +43,7 @@ then open http://127.0.0.1:5000
 - Each finding includes evidence log lines, a MITRE ATT&CK technique,
   and recommended fixes
 - Generator for **synthetic** test logs with an answer key
-- 49 automated tests (engine and web app)
+- 54 automated tests (engine and web app)
 
 ## Run it on Windows
 

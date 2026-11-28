@@ -2,7 +2,7 @@ import hashlib
 import os
 import uuid
 
-from flask import (Blueprint, abort, current_app, flash, redirect,
+from flask import (Blueprint, abort, current_app, flash, jsonify, redirect,
                    render_template, request, url_for)
 from flask_login import current_user, login_required
 
@@ -135,3 +135,36 @@ def delete(upload_id):
     db.session.commit()
     flash("Upload and its results were deleted.", "info")
     return redirect(url_for("main.index"))
+
+
+@bp.route("/uploads/<int:upload_id>/dashboard")
+@login_required
+def dashboard(upload_id):
+    upload = _get_upload(upload_id)
+    if upload.status != "done":
+        flash("This file has no scan results to chart.", "error")
+        return redirect(url_for("main.detail", upload_id=upload.id))
+    summary = upload.summary.get("attack_summary", [])
+    fixes = []
+    for item in summary:
+        advice = get_remediation(item["key"])
+        fixes.append({"item": item, "advice": advice})
+    return render_template("dashboard.html", upload=upload, fixes=fixes)
+
+
+@bp.route("/uploads/<int:upload_id>/charts.json")
+@login_required
+def charts_json(upload_id):
+    """Data for the dashboard charts. Same access rule as the page itself."""
+    upload = _get_upload(upload_id)
+    summary = upload.summary
+    top = (StoredIpRisk.query.filter_by(upload_id=upload.id)
+           .order_by(StoredIpRisk.score.desc(), StoredIpRisk.ip).limit(10).all())
+    return jsonify({
+        "timeline": summary.get("timeline", []),
+        "attack_summary": summary.get("attack_summary", []),
+        "status_counts": summary.get("status_counts", {}),
+        "top_ips": [{"ip": r.ip, "score": r.score, "level": r.level} for r in top],
+        "levels": {"High": upload.high_count, "Medium": upload.medium_count,
+                   "Low": upload.low_count},
+    })

@@ -233,6 +233,54 @@ class AccessControlTests(AppTestCase):
         self.assertEqual(os.listdir(self.app.config["UPLOAD_FOLDER"]), [])
 
 
+class DashboardTests(AppTestCase):
+    def test_dashboard_and_chart_data(self):
+        client = self.new_client("alice")
+        location = self.upload(client, self.sample_bytes()).headers["Location"]
+        page = client.get(location + "/dashboard")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b"chart-timeline", page.data)
+        self.assertIn(b"vendor/chart.umd.js", page.data)
+        self.assertIn(b"How to fix it", page.data)
+        data = client.get(location + "/charts.json").get_json()
+        self.assertTrue(data["timeline"])
+        self.assertTrue(data["status_counts"])
+        names = {a["key"] for a in data["attack_summary"]}
+        self.assertIn("sql_injection", names)
+        self.assertEqual(data["top_ips"][0]["score"], 100)
+        self.assertLessEqual(len(data["top_ips"]), 10)
+        self.assertEqual(data["levels"]["High"], 4)
+
+    def test_chart_assets_are_served_locally(self):
+        client = self.new_client("alice")
+        self.assertEqual(client.get("/static/vendor/chart.umd.js").status_code, 200)
+        self.assertEqual(client.get("/static/dashboard.js").status_code, 200)
+
+    def test_dashboard_is_private(self):
+        self.new_client("alice")
+        bob = self.new_client("bob")
+        carol = self.new_client("carol")
+        location = self.upload(bob, self.sample_bytes()).headers["Location"]
+        self.assertEqual(carol.get(location + "/dashboard").status_code, 404)
+        self.assertEqual(carol.get(location + "/charts.json").status_code, 404)
+        anonymous = self.app.test_client()
+        self.assertEqual(anonymous.get(location + "/charts.json").status_code, 302)
+
+    def test_failed_scan_has_no_dashboard(self):
+        client = self.new_client("alice")
+        location = self.upload(client, b"hello world\nnot a log\n").headers["Location"]
+        response = client.get(location + "/dashboard")
+        self.assertEqual(response.status_code, 302)
+
+    def test_attack_text_never_runs_in_dashboard(self):
+        client = self.new_client("alice")
+        line = ('203.0.113.50 - - [26/Nov/2026:10:00:00 +0530] '
+                '"GET /search?q=<script>alert(1)</script> HTTP/1.1" 200 10 "-" "curl"\n')
+        location = self.upload(client, line.encode()).headers["Location"]
+        page = client.get(location + "/dashboard").data
+        self.assertNotIn(b"<script>alert(1)</script>", page)
+
+
 class AdminTests(AppTestCase):
     def test_analyst_cannot_open_admin_pages(self):
         self.new_client("alice")

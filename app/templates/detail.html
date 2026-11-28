@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}{{ upload.original_name }}{% endblock %}
+{% block content %}
+<div class="row between">
+  <h1>{{ upload.original_name }}</h1>
+  <form method="post" action="{{ url_for('main.delete', upload_id=upload.id) }}" class="inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn danger" type="submit">Delete</button>
+  </form>
+</div>
+
+<div class="card">
+  <dl class="meta">
+    <dt>SHA-256</dt><dd><code class="hash">{{ upload.sha256 }}</code></dd>
+    <dt>Size</dt><dd>{{ upload.size_bytes|pretty_size }}</dd>
+    <dt>Uploaded</dt><dd>{{ upload.uploaded_at.strftime('%Y-%m-%d %H:%M') }} UTC</dd>
+    {% if upload.status == "done" %}
+    <dt>Log period</dt><dd>{{ upload.period_start|pretty_time }} to {{ upload.period_end|pretty_time }}</dd>
+    <dt>Lines</dt><dd>{{ "{:,}".format(upload.total_entries) }} analysed, {{ upload.skipped_lines }} skipped, {{ upload.unique_ips }} unique IPs</dd>
+    {% endif %}
+  </dl>
+</div>
+
+{% if upload.status == "failed" %}
+  <div class="flash error">{{ upload.error }}</div>
+{% else %}
+  <div class="stats">
+    <div class="stat high"><b>{{ upload.high_count }}</b><span>high-risk IPs</span></div>
+    <div class="stat medium"><b>{{ upload.medium_count }}</b><span>medium-risk IPs</span></div>
+    <div class="stat low"><b>{{ upload.low_count }}</b><span>low-risk IPs</span></div>
+    <div class="stat"><b>{{ findings|length }}</b><span>findings</span></div>
+  </div>
+
+  {% if not findings %}
+    <div class="card center"><p>No suspicious activity was found by the current rules.</p>
+    <p class="muted">That does not prove the log is clean: rules catch known patterns only.</p></div>
+  {% else %}
+  <h2>Risky IP addresses</h2>
+  <div class="card">
+  <table>
+    <thead><tr><th>IP</th><th>Risk</th><th>Score</th><th>Requests</th></tr></thead>
+    <tbody>
+    {% for r in risks %}
+      <tr><td><code>{{ r.ip }}</code></td><td><span class="tag {{ r.level|lower }}">{{ r.level }}</span></td><td>{{ r.score }}</td><td>{{ "{:,}".format(r.request_count) }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+
+  <h2>Findings</h2>
+  {% for f in findings %}
+  <details class="card finding">
+    <summary>
+      <span class="tag {{ f.severity|lower }}">{{ f.severity }}</span>
+      <b>{{ f.name }}</b> from <code>{{ f.ip }}</code>
+      <span class="muted">· {{ f.count }} request{{ '' if f.count == 1 else 's' }}</span>
+    </summary>
+    <p class="muted">{{ f.first_seen|pretty_time }} to {{ f.last_seen|pretty_time }}
+      {% if f.mitre_id %} · MITRE ATT&amp;CK {{ f.mitre_id }} ({{ f.mitre_name }}){% endif %}</p>
+    {% for n in f.notes %}<p class="note">{{ n }}</p>{% endfor %}
+    {% set a = advice[f.rule_key] %}
+    <h4>What this is</h4><p>{{ a.what }}</p>
+    <h4>Why it matters</h4><p>{{ a.why }}</p>
+    <h4>How to fix it</h4>
+    <ul>{% for fix in a.fixes %}<li>{{ fix }}</li>{% endfor %}</ul>
+    <h4>Evidence from the log</h4>
+    <pre class="evidence">{% for line in f.evidence %}{{ line }}
+{% endfor %}</pre>
+  </details>
+  {% endfor %}
+  {% endif %}
+{% endif %}
+<p><a href="{{ url_for('main.index') }}">&larr; Back to uploads</a></p>
+{% endblock %}

@@ -1,0 +1,136 @@
+"""Database tables."""
+
+import json
+from datetime import datetime, timedelta, timezone
+
+from flask_login import UserMixin
+from werkzeug.security import check_password_hash, generate_password_hash
+
+from .extensions import db, login_manager
+
+ROLE_ADMIN = "admin"
+ROLE_ANALYST = "analyst"
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+class User(UserMixin, db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(40), unique=True, nullable=False, index=True)
+    email = db.Column(db.String(120), unique=True, nullable=False)
+    password_hash = db.Column(db.String(255), nullable=False)
+    role = db.Column(db.String(20), nullable=False, default=ROLE_ANALYST)
+    is_active_account = db.Column(db.Boolean, nullable=False, default=True)
+    failed_logins = db.Column(db.Integer, nullable=False, default=0)
+    locked_until = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    last_login = db.Column(db.DateTime, nullable=True)
+    uploads = db.relationship("LogUpload", backref="owner", lazy=True,
+                              cascade="all, delete-orphan")
+
+    def set_password(self, password: str) -> None:
+        self.password_hash = generate_password_hash(password)
+
+    def check_password(self, password: str) -> bool:
+        return check_password_hash(self.password_hash, password)
+
+    @property
+    def is_admin(self) -> bool:
+        return self.role == ROLE_ADMIN
+
+    @property
+    def is_active(self) -> bool:          # Flask-Login uses this name
+        return self.is_active_account
+
+    def is_locked(self) -> bool:
+        return bool(self.locked_until and self.locked_until > utcnow())
+
+    def register_failed_login(self, max_failures: int, lock_minutes: int) -> None:
+        self.failed_logins = (self.failed_logins or 0) + 1
+        if self.failed_logins >= max_failures:
+            self.locked_until = utcnow() + timedelta(minutes=lock_minutes)
+            self.failed_logins = 0
+
+    def register_success(self) -> None:
+        self.failed_logins = 0
+        self.locked_until = None
+        self.last_login = utcnow()
+
+
+@login_manager.user_loader
+def load_user(user_id: str):
+    return db.session.get(User, int(user_id))
+
+
+class LogUpload(db.Model):
+    """One uploaded log file and a summary of its scan."""
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    original_name = db.Column(db.String(255), nullable=False)
+    stored_name = db.Column(db.String(80), nullable=False)
+    size_bytes = db.Column(db.Integer, nullable=False)
+    sha256 = db.Column(db.String(64), nullable=False, index=True)
+    uploaded_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    status = db.Column(db.String(20), nullable=False, default="pending")  # done / failed
+    error = db.Column(db.String(300), nullable=True)
+
+    total_entries = db.Column(db.Integer, default=0)
+    skipped_lines = db.Column(db.Integer, default=0)
+    unique_ips = db.Column(db.Integer, default=0)
+    period_start = db.Column(db.String(40), nullable=True)
+    period_end = db.Column(db.String(40), nullable=True)
+    high_count = db.Column(db.Integer, default=0)
+    medium_count = db.Column(db.Integer, default=0)
+    low_count = db.Column(db.Integer, default=0)
+    # Chart data for the dashboard in the next stage, stored as JSON text.
+    summary_json = db.Column(db.Text, nullable=True)
+
+    findings = db.relationship("StoredFinding", backref="upload", lazy=True,
+                               cascade="all, delete-orphan")
+    ip_risks = db.relationship("StoredIpRisk", backref="upload", lazy=True,
+                               cascade="all, delete-orphan")
+
+    @property
+    def summary(self) -> dict:
+        try:
+            return json.loads(self.summary_json or "{}")
+        except ValueError:
+            return {}
+
+
+class StoredIpRisk(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    upload_id = db.Column(db.Integer, db.ForeignKey("log_upload.id"), nullable=False, index=True)
+    ip = db.Column(db.String(64), nullable=False)
+    score = db.Column(db.Integer, nullable=False)
+    level = db.Column(db.String(10), nullable=False)
+    request_count = db.Column(db.Integer, nullable=False)
+
+
+class StoredFinding(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    upload_id = db.Column(db.Integer, db.ForeignKey("log_upload.id"), nullable=False, index=True)
+    ip = db.Column(db.String(64), nullable=False, index=True)
+    rule_key = db.Column(db.String(40), nullable=False)
+    name = db.Column(db.String(120), nullable=False)
+    severity = db.Column(db.String(10), nullable=False)
+    count = db.Column(db.Integer, nullable=False)
+    points = db.Column(db.Integer, nullable=False, default=0)
+    first_seen = db.Column(db.String(40), nullable=True)
+    last_seen = db.Column(db.String(40), nullable=True)
+    mitre_id = db.Column(db.String(20), nullable=True)
+    mitre_name = db.Column(db.String(120), nullable=True)
+    tactic = db.Column(db.String(60), nullable=True)
+    evidence_json = db.Column(db.Text, nullable=True)
+    notes_json = db.Column(db.Text, nullable=True)
+    status = db.Column(db.String(20), nullable=False, default="open")  # review comes later
+
+    @property
+    def evidence(self) -> list:
+        return json.loads(self.evidence_json or "[]")
+
+    @property
+    def notes(self) -> list:
+        return json.loads(self.notes_json or "[]")

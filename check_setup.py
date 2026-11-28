@@ -28,7 +28,7 @@ PACKAGES = [
     ("dotenv", "python-dotenv", "keeps passwords and keys out of the code"),
 ]
 
-# Files that must exist from Stage 1
+# Files that must exist (Stage 1 engine and Stage 2 web app)
 PROJECT_FILES = [
     "sentinel/__init__.py",
     "sentinel/parser.py",
@@ -39,6 +39,15 @@ PROJECT_FILES = [
     "tests/test_engine.py",
     "run_scan.py",
     "requirements.txt",
+    "run.py",
+    "app/__init__.py",
+    "app/models.py",
+    "app/auth.py",
+    "app/main.py",
+    "app/admin.py",
+    "app/templates/base.html",
+    "app/static/style.css",
+    "tests/test_app.py",
 ]
 
 problems = []      # things that must be fixed
@@ -158,18 +167,18 @@ else:
         "options), then close and reopen Command Prompt.")
 
 # 6. Project files -----------------------------------------------------------
-section("6. Project files (Stage 1)")
+section("6. Project files (Stage 1 and 2)")
 missing_files = [f for f in PROJECT_FILES if not os.path.exists(os.path.join(HERE, f))]
 if not missing_files:
     ok(f"all {len(PROJECT_FILES)} expected files are present")
 else:
     for f in missing_files:
         bad(f"file not found: {f}",
-            "Unzip LogSentinel_stage1.zip again and run this script from inside "
+            "Unzip the latest LogSentinel zip again and run this script from inside "
             "the LogSentinel folder.")
 
 # 7. Stage 1 tests -----------------------------------------------------------
-section("7. Stage 1 detection engine tests")
+section("7. Automated tests (engine and web app)")
 if missing_files:
     warn("skipped, because some project files are missing")
 else:

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}LogSentinel{% endblock %} · LogSentinel</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="{{ url_for('main.index') }}">Log<span>Sentinel</span></a>
+  <nav>
+    {% if current_user.is_authenticated %}
+      <a href="{{ url_for('main.index') }}">Uploads</a>
+      <a href="{{ url_for('main.upload') }}">New scan</a>
+      {% if current_user.is_admin %}<a href="{{ url_for('admin.users') }}">Users</a>{% endif %}
+      <span class="who">{{ current_user.username }} · {{ current_user.role }}</span>
+      <form method="post" action="{{ url_for('auth.logout') }}" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="link" type="submit">Sign out</button>
+      </form>
+    {% else %}
+      <a href="{{ url_for('auth.login') }}">Sign in</a>
+      <a href="{{ url_for('auth.register') }}">Register</a>
+    {% endif %}
+  </nav>
+</header>
+<main class="wrap">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+      <div class="flash {{ category }}">{{ message }}</div>
+    {% endfor %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+<footer class="foot">LogSentinel · analyses logs you upload. A risk score helps you prioritise; it is not proof of who did what.</footer>
+</body>
+</html>

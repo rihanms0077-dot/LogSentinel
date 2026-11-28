@@ -3,9 +3,29 @@
 A web-based log analysis system for detecting cyber attacks and suspicious
 activity in uploaded web-server logs. Sixth-semester BCA project.
 
-> **Status: Stage 1 of 8 complete (detection engine).**
-> The web application (login, upload, dashboard, incidents, reports) is being
-> built in the next stages. Nothing here claims features that do not exist yet.
+> **Status: Stage 2 of 8 complete (detection engine + web app foundation).**
+> Dashboard charts, incidents, reports, alerts and hosting come in later
+> stages. Nothing here claims features that do not exist yet.
+
+## Web app (Stage 2)
+
+- Register / sign in / sign out. Passwords are hashed. An account locks for
+  5 minutes after 5 wrong passwords. All forms have CSRF protection.
+- Roles: the first user is the **admin**; everyone after is an **analyst**.
+  Analysts see only their own uploads; admins manage users.
+- Upload an Apache/Nginx access log (.log or .txt, up to 20 MB). A SHA-256
+  fingerprint is recorded, the detection engine runs, and the findings are
+  saved with evidence, MITRE ATT&CK mapping and recommended fixes.
+- Log content is always HTML-escaped, so an attack string in a log cannot run
+  in your browser.
+
+Run it:
+
+```
+pip install -r requirements.txt
+python run.py
+```
+then open http://127.0.0.1:5000
 
 ## What works now
 
@@ -19,7 +39,7 @@ activity in uploaded web-server logs. Sixth-semester BCA project.
 - Each finding includes evidence log lines, a MITRE ATT&CK technique,
   and recommended fixes
 - Generator for **synthetic** test logs with an answer key
-- 26 automated tests
+- 49 automated tests (engine and web app)
 
 ## Run it on Windows
 
@@ -40,10 +60,12 @@ If `python` is not recognised, try `py` instead (for example `py run_scan.py ...
 ## Project layout
 
 ```
+app/             Flask web app (models, login, upload, admin, templates)
 sentinel/        detection engine (parser, rules, scoring, fixes)
 tools/           synthetic log generator
 tests/           automated tests
 sample_logs/     generated test data (simulated, not real)
+run.py           starts the web app
 run_scan.py      command-line scan
 ```
 

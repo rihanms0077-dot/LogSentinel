@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Users{% endblock %}
+{% block content %}
+<h1>Users</h1>
+<div class="card">
+<table>
+  <thead><tr><th>Username</th><th>Email</th><th>Role</th><th>Status</th><th>Uploads</th><th>Last sign-in (UTC)</th><th></th></tr></thead>
+  <tbody>
+  {% for u in users %}
+    <tr>
+      <td>{{ u.username }}</td><td>{{ u.email }}</td>
+      <td><span class="tag {{ u.role }}">{{ u.role }}</span></td>
+      <td>{{ 'active' if u.is_active_account else 'disabled' }}{% if u.is_locked() %} (locked){% endif %}</td>
+      <td>{{ counts[u.id] }}</td>
+      <td>{{ u.last_login.strftime('%Y-%m-%d %H:%M') if u.last_login else '-' }}</td>
+      <td class="right">
+        <form method="post" action="{{ url_for('admin.toggle_role', user_id=u.id) }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="link" type="submit">{{ 'Make analyst' if u.role == 'admin' else 'Make admin' }}</button>
+        </form>
+        {% if u.id != current_user.id %}
+        <form method="post" action="{{ url_for('admin.toggle_active', user_id=u.id) }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="link" type="submit">{{ 'Disable' if u.is_active_account else 'Enable' }}</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

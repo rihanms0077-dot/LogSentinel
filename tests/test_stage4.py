@@ -305,11 +305,11 @@ class CustomRuleTests(Stage4Base):
 
 
 class ThemeTests(Stage4Base):
-    def test_toggle_and_script_present(self):
+    def test_theme_button_is_not_in_the_top_bar(self):
         client = self.new_client("alice")
         page = client.get("/").data
-        self.assertIn(b'id="theme-toggle"', page)
-        self.assertIn(b"theme.js", page)
+        self.assertNotIn(b"theme-toggle", page)
+        self.assertIn(b"/settings/", page)
         self.assertEqual(client.get("/static/theme.js").status_code, 200)
         self.assertEqual(self.app.test_client().get("/login").status_code, 200)
 

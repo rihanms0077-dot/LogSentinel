@@ -6,6 +6,18 @@ from wtforms.validators import DataRequired, EqualTo, Length, Regexp, Validation
 EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
 
 
+def password_problem(password: str, username: str = ""):
+    """Return a plain message if the password is not acceptable, else None."""
+    password = password or ""
+    if not 8 <= len(password) <= 128:
+        return "Use 8 to 128 characters."
+    if password.isdigit() or password.isalpha():
+        return "Mix letters and numbers (or symbols)."
+    if username and username.lower() in password.lower():
+        return "Password must not contain your username."
+    return None
+
+
 class RegisterForm(FlaskForm):
     username = StringField("Username", validators=[
         DataRequired(), Length(3, 30),

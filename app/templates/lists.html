@@ -23,14 +23,14 @@ These lists belong to your account. After changing them, open a file and press <
 {% if entries %}
 <div class="card">
 <table>
-  <thead><tr><th>IP</th><th>List</th><th>Note</th><th>Added (UTC)</th><th></th></tr></thead>
+  <thead><tr><th>IP</th><th>List</th><th>Note</th><th>Added ({{ upload_label }})</th><th></th></tr></thead>
   <tbody>
   {% for e in entries %}
     <tr>
       <td><code>{{ e.ip }}</code></td>
       <td><span class="tag {{ 'low' if e.kind == 'whitelist' else 'high' }}">{{ e.kind }}</span></td>
       <td>{{ e.note or '' }}</td>
-      <td>{{ e.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+      <td>{{ e.created_at|fmt_dt }}</td>
       <td class="right">
         <form method="post" action="{{ url_for('rules.delete_entry', entry_id=e.id) }}" class="inline">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

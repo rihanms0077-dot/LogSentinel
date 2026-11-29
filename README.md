@@ -3,8 +3,8 @@
 A web-based log analysis system for detecting cyber attacks and suspicious
 activity in uploaded web-server logs. Sixth-semester BCA project.
 
-> **Status: Stage 4 of 8 complete (engine, web app, dashboard, incidents and review).**
-> PDF/CSV reports, email alerts and hosting come in later stages. Nothing
+> **Status: Stage 5 of 8 complete (engine, web app, dashboard, incidents, investigation, reports, settings).**
+> Email alerts, settings and hosting come in later stages. Nothing
 > here claims features that do not exist yet.
 
 ## Web app (Stage 2)
@@ -28,7 +28,19 @@ activity in uploaded web-server logs. Sixth-semester BCA project.
 - **IP whitelist / blocklist** and **custom rules** built from safe choices
   (field, condition, text, or a count within a time window). No code or regex
   from users is ever run. Press Re-scan to apply them; your reviews are kept.
-- Dark / Light mode button that remembers your choice.
+- **IP investigation:** click any IP for its profile (requests, responses,
+  busiest minute, most requested paths, user agents, its incident story).
+- **Request explorer:** search and filter the raw log lines by IP, status
+  (404 or 4xx), method, or text. Plain text matching, never patterns.
+- **Reports:** download a PDF report (summary, charts, incidents, findings with
+  fixes) or a CSV of the findings. CSV cells that could run as spreadsheet
+  formulas are neutralised, and PDF text is cleaned, because log text is
+  written by whoever sent the request.
+- **Settings page:** theme (device / light / dark), text size, compact tables,
+  how times are shown (as in the log, UTC or India time), rows per page,
+  change password and email, delete all your uploads, delete your account.
+- **Works on any screen:** phone, tablet, laptop and wide monitors. The menu
+  collapses on small screens and wide tables scroll inside their card.
 - Log content is always HTML-escaped, so an attack string in a log cannot run
   in your browser.
 
@@ -52,7 +64,7 @@ then open http://127.0.0.1:5000
 - Each finding includes evidence log lines, a MITRE ATT&CK technique,
   and recommended fixes
 - Generator for **synthetic** test logs with an answer key
-- 80 automated tests (engine and web app)
+- 118 automated tests (engine and web app)
 
 ## Run it on Windows
 

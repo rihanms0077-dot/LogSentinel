@@ -33,6 +33,7 @@
     Chart.defaults.borderColor = line;
     Chart.defaults.font.family = "system-ui, Segoe UI, Roboto, sans-serif";
     var common = { responsive: true, maintainAspectRatio: false };
+    var legendSide = window.innerWidth < 600 ? "bottom" : "right";
 
     // 1. Timeline
     var labels = data.timeline.map(function (b) { return b.label.slice(5); });
@@ -105,7 +106,7 @@
                      backgroundColor: statusKeys.map(function (k) { return statusColors[k] || muted; }),
                      borderColor: css("--card"), borderWidth: 2 }]
       },
-      options: Object.assign({}, common, { plugins: { legend: { position: "right", labels: { color: text } } } })
+      options: Object.assign({}, common, { plugins: { legend: { position: legendSide, labels: { color: text } } } })
     }));
 
     // 5. Risk levels
@@ -117,7 +118,7 @@
                      backgroundColor: [css("--high"), css("--medium"), css("--low")],
                      borderColor: css("--card"), borderWidth: 2 }]
       },
-      options: Object.assign({}, common, { plugins: { legend: { position: "right", labels: { color: text } } } })
+      options: Object.assign({}, common, { plugins: { legend: { position: legendSide, labels: { color: text } } } })
     }));
   }
 

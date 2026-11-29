@@ -4,7 +4,7 @@
 <h1>Users</h1>
 <div class="card">
 <table>
-  <thead><tr><th>Username</th><th>Email</th><th>Role</th><th>Status</th><th>Uploads</th><th>Last sign-in (UTC)</th><th></th></tr></thead>
+  <thead><tr><th>Username</th><th>Email</th><th>Role</th><th>Status</th><th>Uploads</th><th>Last sign-in ({{ upload_label }})</th><th></th></tr></thead>
   <tbody>
   {% for u in users %}
     <tr>
@@ -12,7 +12,7 @@
       <td><span class="tag {{ u.role }}">{{ u.role }}</span></td>
       <td>{{ 'active' if u.is_active_account else 'disabled' }}{% if u.is_locked() %} (locked){% endif %}</td>
       <td>{{ counts[u.id] }}</td>
-      <td>{{ u.last_login.strftime('%Y-%m-%d %H:%M') if u.last_login else '-' }}</td>
+      <td>{{ u.last_login|fmt_dt if u.last_login else '-' }}</td>
       <td class="right">
         <form method="post" action="{{ url_for('admin.toggle_role', user_id=u.id) }}" class="inline">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

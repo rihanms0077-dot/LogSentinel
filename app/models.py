@@ -11,6 +11,11 @@ from .extensions import db, login_manager
 ROLE_ADMIN = "admin"
 ROLE_ANALYST = "analyst"
 
+THEMES = ("system", "light", "dark")
+TEXT_SIZES = ("small", "normal", "large")
+TIME_MODES = ("log", "utc", "ist")
+PAGE_SIZES = (25, 50, 100, 200)
+
 
 def utcnow() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
@@ -27,6 +32,13 @@ class User(UserMixin, db.Model):
     locked_until = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
     last_login = db.Column(db.DateTime, nullable=True)
+    # Preferences. Nullable on purpose so older databases can add them safely;
+    # the *_pref properties supply the defaults.
+    theme = db.Column(db.String(10), nullable=True)
+    text_size = db.Column(db.String(10), nullable=True)
+    compact = db.Column(db.Boolean, nullable=True)
+    time_display = db.Column(db.String(10), nullable=True)
+    page_size = db.Column(db.Integer, nullable=True)
     uploads = db.relationship("LogUpload", backref="owner", lazy=True,
                               cascade="all, delete-orphan")
 
@@ -43,6 +55,26 @@ class User(UserMixin, db.Model):
     @property
     def is_active(self) -> bool:          # Flask-Login uses this name
         return self.is_active_account
+
+    @property
+    def theme_pref(self) -> str:
+        return self.theme if self.theme in THEMES else "system"
+
+    @property
+    def text_pref(self) -> str:
+        return self.text_size if self.text_size in TEXT_SIZES else "normal"
+
+    @property
+    def compact_pref(self) -> bool:
+        return bool(self.compact)
+
+    @property
+    def time_pref(self) -> str:
+        return self.time_display if self.time_display in TIME_MODES else "log"
+
+    @property
+    def page_pref(self) -> int:
+        return self.page_size if self.page_size in PAGE_SIZES else 100
 
     def is_locked(self) -> bool:
         return bool(self.locked_until and self.locked_until > utcnow())

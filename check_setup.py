@@ -28,7 +28,7 @@ PACKAGES = [
     ("dotenv", "python-dotenv", "keeps passwords and keys out of the code"),
 ]
 
-# Files that must exist (Stage 1 engine, Stage 2 web app, Stage 3 dashboard, Stage 4 review and rules)
+# Files that must exist (Stage 1 engine, Stage 2 web app, Stage 3 dashboard, Stage 4 review and rules, Stage 5 reports)
 PROJECT_FILES = [
     "sentinel/__init__.py",
     "sentinel/parser.py",
@@ -59,6 +59,16 @@ PROJECT_FILES = [
     "app/templates/rules.html",
     "app/templates/lists.html",
     "tests/test_stage4.py",
+    "app/investigate.py",
+    "app/reports.py",
+    "app/templates/ip_profile.html",
+    "app/templates/explorer.html",
+    "tests/test_stage5.py",
+    "app/settings.py",
+    "app/templates/settings.html",
+    "app/static/nav.js",
+    "app/static/settings.js",
+    "tests/test_settings.py",
     "tests/test_app.py",
 ]
 
@@ -179,7 +189,7 @@ else:
         "options), then close and reopen Command Prompt.")
 
 # 6. Project files -----------------------------------------------------------
-section("6. Project files (Stages 1 to 4)")
+section("6. Project files (Stages 1 to 5)")
 missing_files = [f for f in PROJECT_FILES if not os.path.exists(os.path.join(HERE, f))]
 if not missing_files:
     ok(f"all {len(PROJECT_FILES)} expected files are present")

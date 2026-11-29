@@ -21,10 +21,13 @@ def create_app(overrides: dict = None) -> Flask:
     login_manager.init_app(app)
     csrf.init_app(app)
 
-    from . import admin, auth, main, review, rules
+    from . import admin, auth, investigate, main, reports, review, rules, settings
     app.register_blueprint(auth.bp)
     app.register_blueprint(main.bp)
     app.register_blueprint(review.bp)
+    app.register_blueprint(investigate.bp)
+    app.register_blueprint(reports.bp)
+    app.register_blueprint(settings.bp)
     app.register_blueprint(rules.bp)
     app.register_blueprint(admin.bp)
 
@@ -34,12 +37,50 @@ def create_app(overrides: dict = None) -> Flask:
         from .migrate import add_missing_columns
         add_missing_columns()
 
+    from datetime import datetime, timedelta, timezone
+    from flask_login import current_user
+
+    zones = {"ist": timezone(timedelta(hours=5, minutes=30)), "utc": timezone.utc}
+    labels = {"log": "as written in the log", "utc": "UTC", "ist": "India time (IST)"}
+
+    def _mode():
+        try:
+            return current_user.time_pref if current_user.is_authenticated else "log"
+        except Exception:
+            return "log"
+
+    def _convert(value):
+        """Return an aware datetime in the user's chosen display zone, or None."""
+        if isinstance(value, str):
+            try:
+                value = datetime.fromisoformat(value)
+            except ValueError:
+                return None
+        if not isinstance(value, datetime):
+            return None
+        if value.tzinfo is None:                 # database times are UTC
+            value = value.replace(tzinfo=timezone.utc)
+        zone = zones.get(_mode())
+        return value.astimezone(zone) if zone else value
+
     @app.template_filter("pretty_time")
     def pretty_time(value):
-        """'2026-11-26T18:49:01+05:30' -> '2026-11-26 18:49:01'."""
+        """ISO text -> '2026-11-26 18:49:01' in the user's chosen time zone."""
         if not value:
             return "-"
-        return str(value)[:19].replace("T", " ")
+        converted = _convert(value)
+        return converted.strftime("%Y-%m-%d %H:%M:%S") if converted else str(value)[:19]
+
+    @app.template_filter("fmt_dt")
+    def fmt_dt(value, pattern="%Y-%m-%d %H:%M"):
+        converted = _convert(value)
+        return converted.strftime(pattern) if converted else "-"
+
+    @app.context_processor
+    def time_context():
+        mode = _mode()
+        return {"time_label": labels.get(mode, labels["log"]),
+                "upload_label": "IST" if mode == "ist" else "UTC"}
 
     @app.template_filter("pretty_size")
     def pretty_size(value):

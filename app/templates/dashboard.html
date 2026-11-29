@@ -3,7 +3,10 @@
 {% block content %}
 <div class="row between">
   <h1>Dashboard: {{ upload.original_name }}</h1>
-  <a class="btn secondary" href="{{ url_for('main.detail', upload_id=upload.id) }}">Findings and evidence</a>
+  <span class="row gap">
+    <a class="btn secondary small" href="{{ url_for('main.detail', upload_id=upload.id) }}">Findings and evidence</a>
+    <a class="btn secondary small" href="{{ url_for('reports.report_pdf', upload_id=upload.id) }}">PDF report</a>
+  </span>
 </div>
 <p class="muted">{{ "{:,}".format(upload.total_entries) }} log lines · {{ upload.period_start|pretty_time }} to {{ upload.period_end|pretty_time }} · {{ upload.unique_ips }} unique IPs</p>
 
@@ -18,7 +21,7 @@
 
 <div class="card">
   <h2 class="tight">Traffic over time</h2>
-  <p class="muted">Attack requests (red) against all requests. A spike in red is the moment to look at in the log.</p>
+  <p class="muted">Attack requests (red) against all requests. A spike in red is the moment to look at in the log. Chart times are as written in the log.</p>
   <div class="chartbox tall"><canvas id="chart-timeline" role="img" aria-label="Requests and attack requests over time"></canvas></div>
 </div>
 

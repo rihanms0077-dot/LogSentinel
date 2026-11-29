@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Requests · {{ upload.original_name }}{% endblock %}
+{% block content %}
+<div class="row between">
+  <h1>Requests: {{ upload.original_name }}</h1>
+  <a class="btn secondary small" href="{{ url_for('main.detail', upload_id=upload.id) }}">Findings</a>
+</div>
+<p class="muted">Search the raw log. Filters are plain text matches, not patterns. Leave a box empty to ignore it. Times: {{ time_label }}.</p>
+
+<div class="card">
+  <form method="get" novalidate>
+    <div class="filters">
+      <label>IP address<input type="text" name="ip" value="{{ ip }}" maxlength="64" placeholder="203.0.113.7"></label>
+      <label>Status<input type="text" name="status" value="{{ status }}" maxlength="4" placeholder="404 or 4xx"></label>
+      <label>Method<input type="text" name="method" value="{{ method }}" maxlength="10" placeholder="POST"></label>
+      <label>Path or agent contains<input type="text" name="q" value="{{ q }}" maxlength="100" placeholder="login"></label>
+      <button class="btn small" type="submit">Search</button>
+    </div>
+  </form>
+  {% if bad_ip %}<p class="err">That is not a valid IP address.</p>{% endif %}
+</div>
+
+<p class="muted">{{ "{:,}".format(total) }} of {{ "{:,}".format(all_total) }} requests match. Page {{ page }} of {{ pages }}.</p>
+
+{% if rows %}
+<div class="card">
+<table class="requests">
+  <thead><tr><th>Time</th><th>IP</th><th>Method</th><th>Path</th><th>Status</th><th>User agent</th></tr></thead>
+  <tbody>
+  {% for e in rows %}
+    <tr>
+      <td>{{ e.time|fmt_dt('%m-%d %H:%M:%S') }}</td>
+      <td><a href="{{ url_for('investigate.ip_profile', upload_id=upload.id, ip_text=e.ip) }}">{{ e.ip }}</a></td>
+      <td>{{ e.method }}</td>
+      <td class="wrap"><code>{{ e.path[:200] }}</code></td>
+      <td>{{ e.status }}</td>
+      <td class="wrap muted">{{ e.agent[:60] }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<div class="row gap">
+  {% if page > 1 %}<a class="btn secondary small" href="{{ url_for('investigate.explorer', upload_id=upload.id, page=page-1, **args) }}">&larr; Previous</a>{% endif %}
+  {% if page < pages %}<a class="btn secondary small" href="{{ url_for('investigate.explorer', upload_id=upload.id, page=page+1, **args) }}">Next &rarr;</a>{% endif %}
+</div>
+{% else %}
+<div class="card center"><p>No requests match.</p></div>
+{% endif %}
+{% endblock %}

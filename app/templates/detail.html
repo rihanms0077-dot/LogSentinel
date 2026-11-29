@@ -7,6 +7,9 @@
   {% if upload.status == "done" %}
     <a class="btn secondary small" href="{{ url_for('main.dashboard', upload_id=upload.id) }}">Dashboard</a>
     <a class="btn secondary small" href="{{ url_for('review.incidents', upload_id=upload.id) }}">Incidents</a>
+    <a class="btn secondary small" href="{{ url_for('investigate.explorer', upload_id=upload.id) }}">Requests</a>
+    <a class="btn secondary small" href="{{ url_for('reports.report_pdf', upload_id=upload.id) }}">PDF report</a>
+    <a class="btn secondary small" href="{{ url_for('reports.findings_csv', upload_id=upload.id) }}">CSV</a>
     {% if upload.user_id == current_user.id %}
     <form method="post" action="{{ url_for('review.rescan', upload_id=upload.id) }}" class="inline">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -25,9 +28,9 @@
   <dl class="meta">
     <dt>SHA-256</dt><dd><code class="hash">{{ upload.sha256 }}</code></dd>
     <dt>Size</dt><dd>{{ upload.size_bytes|pretty_size }}</dd>
-    <dt>Uploaded</dt><dd>{{ upload.uploaded_at.strftime('%Y-%m-%d %H:%M') }} UTC</dd>
+    <dt>Uploaded</dt><dd>{{ upload.uploaded_at|fmt_dt }} {{ upload_label }}</dd>
     {% if upload.status == "done" %}
-    <dt>Log period</dt><dd>{{ upload.period_start|pretty_time }} to {{ upload.period_end|pretty_time }}</dd>
+    <dt>Log period</dt><dd>{{ upload.period_start|pretty_time }} to {{ upload.period_end|pretty_time }} <span class="muted">({{ time_label }})</span></dd>
     <dt>Lines</dt><dd>{{ "{:,}".format(upload.total_entries) }} analysed, {{ upload.skipped_lines }} skipped, {{ upload.unique_ips }} unique IPs</dd>
     {% endif %}
   </dl>
@@ -57,7 +60,7 @@
     <thead><tr><th>IP</th><th>Risk</th><th>Score</th><th>Requests</th></tr></thead>
     <tbody>
     {% for r in risks %}
-      <tr><td><code>{{ r.ip }}</code></td><td><span class="tag {{ r.level|lower }}">{{ r.level }}</span></td><td>{{ r.score }}</td><td>{{ "{:,}".format(r.request_count) }}</td></tr>
+      <tr><td><a href="{{ url_for('investigate.ip_profile', upload_id=upload.id, ip_text=r.ip) }}"><code>{{ r.ip }}</code></a></td><td><span class="tag {{ r.level|lower }}">{{ r.level }}</span></td><td>{{ r.score }}</td><td>{{ "{:,}".format(r.request_count) }}</td></tr>
     {% endfor %}
     </tbody>
   </table>
@@ -73,7 +76,7 @@
       <span class="muted">· {{ f.count }} request{{ '' if f.count == 1 else 's' }}</span>
       {% if f.status != "open" %}<span class="tag {{ f.status }}">{{ f.status.replace('_', ' ') }}</span>{% endif %}
     </summary>
-    <p class="muted">{{ f.first_seen|pretty_time }} to {{ f.last_seen|pretty_time }}
+    <p class="muted"><a href="{{ url_for('investigate.ip_profile', upload_id=upload.id, ip_text=f.ip) }}">Investigate {{ f.ip }}</a> · {{ f.first_seen|pretty_time }} to {{ f.last_seen|pretty_time }}
       {% if f.mitre_id %} · MITRE ATT&amp;CK {{ f.mitre_id }} ({{ f.mitre_name }}){% endif %}</p>
     {% for n in f.notes %}<p class="note">{{ n }}</p>{% endfor %}
     {% set a = advice[f.rule_key] %}

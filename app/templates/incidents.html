@@ -14,7 +14,7 @@
 {% for i in incidents %}
 <div class="card incident {{ 'dim' if i.level == 'Dismissed' else '' }}">
   <div class="row between">
-    <h3><code>{{ i.ip }}</code></h3>
+    <h3><a href="{{ url_for('investigate.ip_profile', upload_id=upload.id, ip_text=i.ip) }}"><code>{{ i.ip }}</code></a></h3>
     <span class="row gap">
       {% if i.multi_stage %}<span class="tag multi">Multi-stage attack</span>{% endif %}
       <span class="tag {{ i.level|lower }}">{{ i.level }}{% if i.level != "Dismissed" %} · {{ i.score }}{% endif %}</span>

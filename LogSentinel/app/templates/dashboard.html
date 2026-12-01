@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · {{ upload.original_name }}{% endblock %}
+{% block content %}
+<div class="row between">
+  <h1>Dashboard: {{ upload.original_name }}</h1>
+  <span class="row gap">
+    <a class="btn secondary small" href="{{ url_for('main.detail', upload_id=upload.id) }}">Findings and evidence</a>
+    <a class="btn secondary small" href="{{ url_for('reports.report_pdf', upload_id=upload.id) }}">PDF report</a>
+  </span>
+</div>
+<p class="muted">{{ "{:,}".format(upload.total_entries) }} log lines · {{ upload.period_start|pretty_time }} to {{ upload.period_end|pretty_time }} · {{ upload.unique_ips }} unique IPs</p>
+
+<div class="stats">
+  <div class="stat high"><b>{{ upload.high_count }}</b><span>high-risk IPs</span></div>
+  <div class="stat medium"><b>{{ upload.medium_count }}</b><span>medium-risk IPs</span></div>
+  <div class="stat low"><b>{{ upload.low_count }}</b><span>low-risk IPs</span></div>
+  <div class="stat"><b>{{ fixes|length }}</b><span>attack types seen</span></div>
+</div>
+
+<div id="chart-data" data-url="{{ url_for('main.charts_json', upload_id=upload.id) }}"></div>
+
+<div class="card">
+  <h2 class="tight">Traffic over time</h2>
+  <p class="muted">Attack requests (red) against all requests. A spike in red is the moment to look at in the log. Chart times are as written in the log.</p>
+  <div class="chartbox tall"><canvas id="chart-timeline" role="img" aria-label="Requests and attack requests over time"></canvas></div>
+</div>
+
+<div class="grid2">
+  <div class="card">
+    <h2 class="tight">Attack types</h2>
+    <p class="muted">Click a bar to jump to the problem and how to fix it.</p>
+    <div class="chartbox"><canvas id="chart-attacks" role="img" aria-label="Number of requests per attack type"></canvas></div>
+  </div>
+  <div class="card">
+    <h2 class="tight">Riskiest IP addresses</h2>
+    <p class="muted">Risk score out of 100. A score is a priority hint, not proof.</p>
+    <div class="chartbox"><canvas id="chart-ips" role="img" aria-label="Risk score of the riskiest IP addresses"></canvas></div>
+  </div>
+</div>
+
+<div class="grid2">
+  <div class="card">
+    <h2 class="tight">Response status codes</h2>
+    <p class="muted">Many 4xx can mean probing or brute force; 5xx can mean an attack is hurting the server.</p>
+    <div class="chartbox"><canvas id="chart-status" role="img" aria-label="Share of responses by status code class"></canvas></div>
+  </div>
+  <div class="card">
+    <h2 class="tight">IPs by risk level</h2>
+    <p class="muted">How many addresses fall into each band.</p>
+    <div class="chartbox"><canvas id="chart-levels" role="img" aria-label="Number of IP addresses by risk level"></canvas></div>
+  </div>
+</div>
+
+<h2>Problems found and how to fix them</h2>
+{% if not fixes %}
+  <div class="card center"><p>No attacks were found by the current rules.</p></div>
+{% endif %}
+{% for f in fixes %}
+<details class="card finding" id="fix-{{ loop.index0 }}">
+  <summary><b>{{ f.item.name }}</b>
+    <span class="muted">· {{ f.item.hits }} requests from {{ f.item.unique_ips }} IP{{ '' if f.item.unique_ips == 1 else 's' }}</span></summary>
+  <h4>What this is</h4><p>{{ f.advice.what }}</p>
+  <h4>Why it matters</h4><p>{{ f.advice.why }}</p>
+  <h4>How to fix it</h4>
+  <ul>{% for fix in f.advice.fixes %}<li>{{ fix }}</li>{% endfor %}</ul>
+</details>
+{% endfor %}
+<p><a href="{{ url_for('main.index') }}">&larr; Back to uploads</a></p>
+
+<script src="{{ url_for('static', filename='vendor/chart.umd.js') }}"></script>
+<script src="{{ url_for('static', filename='dashboard.js') }}"></script>
+{% endblock %}

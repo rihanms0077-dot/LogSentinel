@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Uploads{% endblock %}
+{% block content %}
+<div class="row between">
+  <h1>Uploads</h1>
+  {% if current_user.is_admin %}<a class="btn" href="{{ url_for('main.upload') }}">New scan</a>{% endif %}
+</div>
+<div class="stats">
+  <div class="stat"><b>{{ totals.files }}</b><span>files scanned</span></div>
+  <div class="stat"><b>{{ "{:,}".format(totals.entries) }}</b><span>log lines analysed</span></div>
+  <div class="stat high"><b>{{ totals.high }}</b><span>high-risk IPs</span></div>
+  <div class="stat medium"><b>{{ totals.medium }}</b><span>medium-risk IPs</span></div>
+</div>
+{% if uploads %}
+<div class="card">
+<table>
+  <thead><tr><th>File</th><th>Uploaded by</th><th>Uploaded ({{ upload_label }})</th><th>Lines</th><th>High</th><th>Medium</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+  {% for u in uploads %}
+    <tr>
+      <td><a href="{{ url_for('main.detail', upload_id=u.id) }}">{{ u.original_name }}</a></td>
+      <td>{{ u.owner.username }}</td>
+      <td>{{ u.uploaded_at|fmt_dt }}</td>
+      <td>{{ "{:,}".format(u.total_entries or 0) }}</td>
+      <td>{{ u.high_count or 0 }}</td>
+      <td>{{ u.medium_count or 0 }}</td>
+      <td><span class="tag {{ u.status }}">{{ u.status }}</span></td>
+      <td class="right"><a href="{{ url_for('main.detail', upload_id=u.id) }}">Findings</a>{% if u.status == "done" %} · <a href="{{ url_for('main.dashboard', upload_id=u.id) }}">Dashboard</a>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<div class="card center"><p>No uploads yet.</p>
+{% if current_user.is_admin %}<a class="btn" href="{{ url_for('main.upload') }}">Upload your first log</a>{% else %}<p class="muted">An administrator uploads the logs. They will appear here.</p>{% endif %}</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<h1>Settings</h1>
+<p class="muted">Signed in as <b>{{ current_user.username }}</b> ({{ current_user.email }}). These settings belong to your account only.</p>
+
+{% if current_user.must_change_password %}
+<div class="card"><p><b>Please choose a new password.</b> An administrator gave you a temporary one. Change it below to continue.</p></div>
+{% endif %}
+
+<div class="card">
+  <h2 class="tight">Appearance</h2>
+  <form method="post" action="{{ url_for('settings.appearance') }}" id="appearance-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="two">
+      <label>Theme
+        <select name="theme" id="pref-theme">
+          {% for t in themes %}<option value="{{ t }}" {{ 'selected' if t == current_user.theme_pref }}>{{ {'system': 'Same as my device', 'light': 'Light', 'dark': 'Dark'}[t] }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Text size
+        <select name="text_size" id="pref-text">
+          {% for t in text_sizes %}<option value="{{ t }}" {{ 'selected' if t == current_user.text_pref }}>{{ t|capitalize }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    <label class="check"><input type="checkbox" name="compact" id="pref-compact" {{ 'checked' if current_user.compact_pref }}> Compact tables and cards (more on screen)</label>
+    <p class="muted">Changes preview right away. Press Save to keep them.</p>
+    <button class="btn" type="submit">Save appearance</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2 class="tight">Display</h2>
+  <form method="post" action="{{ url_for('settings.display') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="two">
+      <label>Show times
+        <select name="time_display">
+          {% for t in time_modes %}<option value="{{ t }}" {{ 'selected' if t == current_user.time_pref }}>{{ {'log': 'As written in the log', 'utc': 'UTC', 'ist': 'India time (IST, UTC+5:30)'}[t] }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Rows per page in the request explorer
+        <select name="page_size">
+          {% for n in page_sizes %}<option value="{{ n }}" {{ 'selected' if n == current_user.page_pref }}>{{ n }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    <p class="muted">PDF reports always use the times written in the log.</p>
+    <button class="btn" type="submit">Save display settings</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2 class="tight">Account</h2>
+
+  <h3>Change password</h3>
+  <form method="post" action="{{ url_for('settings.password') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Current password<input type="password" name="current_password" autocomplete="current-password" required></label>
+    <div class="two">
+      <label>New password<input type="password" name="new_password" autocomplete="new-password" required minlength="8"></label>
+      <label>Confirm new password<input type="password" name="confirm_password" autocomplete="new-password" required></label>
+    </div>
+    <p class="muted">At least 8 characters, mixing letters and numbers (or symbols).</p>
+    <button class="btn" type="submit">Change password</button>
+  </form>
+
+  <h3>Change email</h3>
+  <form method="post" action="{{ url_for('settings.email') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="two">
+      <label>New email<input type="text" name="email" autocomplete="email" required maxlength="120"></label>
+      <label>Current password<input type="password" name="current_password" autocomplete="current-password" required></label>
+    </div>
+    <button class="btn" type="submit">Update email</button>
+  </form>
+</div>
+
+<div class="card danger-zone">
+  <h2 class="tight">Delete account</h2>
+
+  {% if current_user.is_admin %}
+  <h3>Delete all my uploads</h3>
+  <p class="muted">Removes your {{ upload_count }} uploaded log file{{ '' if upload_count == 1 else 's' }} and all their findings. Your account, IP lists and rules stay.</p>
+  <form method="post" action="{{ url_for('settings.delete_uploads') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Current password<input type="password" name="current_password" autocomplete="current-password" required></label>
+    <button class="btn danger" type="submit">Delete my uploads</button>
+  </form>
+
+  {% endif %}
+  <h3>Delete my account</h3>
+  <p class="muted">Removes your account for good. {% if current_user.is_admin %}Uploads, IP lists and rules you created are handed to another active admin (you need one to exist).{% else %}Findings you reviewed stay in the workspace.{% endif %} This cannot be undone.</p>
+  <form method="post" action="{{ url_for('settings.delete_account') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="two">
+      <label>Current password<input type="password" name="current_password" autocomplete="current-password" required></label>
+      <label>Type DELETE to confirm<input type="text" name="confirm" autocomplete="off" required></label>
+    </div>
+    <button class="btn danger" type="submit">Delete my account</button>
+  </form>
+</div>
+<script src="{{ url_for('static', filename='settings.js') }}"></script>
+{% endblock %}

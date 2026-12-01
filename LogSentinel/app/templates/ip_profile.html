@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}{{ ip }}{% endblock %}
+{% block content %}
+<div class="row between">
+  <h1><code>{{ ip }}</code></h1>
+  <span class="row gap">
+    <a class="btn secondary small" href="{{ url_for('investigate.explorer', upload_id=upload.id, ip=ip) }}">All requests</a>
+    <a class="btn secondary small" href="{{ url_for('review.incidents', upload_id=upload.id) }}">Incidents</a>
+  </span>
+</div>
+<p class="muted">Seen in <b>{{ upload.original_name }}</b>. An IP address identifies a network source, not a person: it may be shared (an office, a mobile network) or hidden behind a proxy.</p>
+
+<div class="stats">
+  <div class="stat"><b>{{ "{:,}".format(total) }}</b><span>requests</span></div>
+  <div class="stat"><b>{{ "%.1f"|format(share) }}%</b><span>of all lines in this file</span></div>
+  {% if first %}<div class="stat"><b>{{ first|fmt_dt('%H:%M:%S') }}</b><span>first seen ({{ first|fmt_dt('%Y-%m-%d') }})</span></div>
+  <div class="stat"><b>{{ last|fmt_dt('%H:%M:%S') }}</b><span>last seen</span></div>{% endif %}
+</div>
+
+{% if incident %}
+<div class="card incident">
+  <div class="row between">
+    <h3>What this IP did</h3>
+    <span class="row gap">
+      {% if incident.multi_stage %}<span class="tag multi">Multi-stage attack</span>{% endif %}
+      <span class="tag {{ incident.level|lower }}">{{ incident.level }}{% if incident.level != "Dismissed" %} · {{ incident.score }}{% endif %}</span>
+    </span>
+  </div>
+  <p>{{ incident.story }}</p>
+  {% if incident.possible_compromise %}<div class="alert"><b>Check this first:</b> a login request got a redirect after failed attempts, which can mean a password was guessed.</div>{% endif %}
+</div>
+{% else %}
+<div class="card"><p>No rule matched this IP. It is shown here because you asked to look at it.</p></div>
+{% endif %}
+
+<div class="grid2">
+  <div class="card">
+    <h2 class="tight">Responses</h2>
+    <table><tbody>
+    {% for name, n in statuses %}<tr><td>{{ name }}</td><td>{{ "{:,}".format(n) }}</td></tr>{% endfor %}
+    </tbody></table>
+    <p class="muted">Methods: {% for m, n in methods %}{{ m }} {{ n }}{{ ' · ' if not loop.last }}{% endfor %}</p>
+    {% if busiest %}<p class="muted">Busiest minute: {{ busiest[0] }} with {{ busiest[1] }} requests.</p>{% endif %}
+  </div>
+  <div class="card">
+    <h2 class="tight">Most requested paths</h2>
+    <table><tbody>
+    {% for path, n in paths %}<tr><td class="wrap"><code>{{ path }}</code></td><td class="right">{{ n }}</td></tr>{% endfor %}
+    </tbody></table>
+  </div>
+</div>
+
+<div class="card">
+  <h2 class="tight">User agents</h2>
+  <table><tbody>
+  {% for agent, n in agents %}<tr><td class="wrap">{{ agent }}</td><td class="right">{{ n }}</td></tr>{% endfor %}
+  </tbody></table>
+  <p class="muted">A user agent is chosen by the sender and can be faked.</p>
+</div>
+
+{% if findings %}
+<h2>Findings for this IP</h2>
+<div class="card"><table>
+  <thead><tr><th>Finding</th><th>Severity</th><th>Requests</th><th>Review</th></tr></thead>
+  <tbody>
+  {% for f in findings %}
+    <tr><td><a href="{{ url_for('main.detail', upload_id=upload.id) }}#finding-{{ f.id }}">{{ f.name }}</a></td>
+    <td><span class="tag {{ f.severity|lower }}">{{ f.severity }}</span></td><td>{{ f.count }}</td>
+    <td>{{ f.status.replace('_', ' ') }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endif %}
+
+<h2>First 20 requests</h2>
+<p class="muted">Times: {{ time_label }}.</p>
+<div class="card">
+<table class="requests">
+  <thead><tr><th>Time</th><th>Method</th><th>Path</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for e in sample %}
+    <tr><td>{{ e.time|fmt_dt('%H:%M:%S') }}</td><td>{{ e.method }}</td><td class="wrap"><code>{{ e.path[:200] }}</code></td><td>{{ e.status }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p><a href="{{ url_for('main.detail', upload_id=upload.id) }}">&larr; Back to findings</a></p>
+{% endblock %}

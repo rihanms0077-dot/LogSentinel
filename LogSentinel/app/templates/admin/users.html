@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Users{% endblock %}
+{% block content %}
+<h1>Users</h1>
+<div class="card">
+  <h2 class="tight">Create an account</h2>
+  <p class="muted">Accounts are created here, there is no public sign-up. Give the person the temporary password; they must change it the first time they sign in.</p>
+  <form method="post" action="{{ url_for('admin.create_user') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="two">
+      <label>Username<input type="text" name="username" autocomplete="off" required></label>
+      <label>Email<input type="email" name="email" autocomplete="off" required></label>
+      <label>Temporary password<input type="text" name="password" autocomplete="off" required></label>
+      <label>Role<select name="role"><option value="analyst">Analyst (view and review)</option><option value="admin">Admin (full control)</option></select></label>
+    </div>
+    <button class="btn" type="submit">Create account</button>
+  </form>
+</div>
+<div class="card">
+<table>
+  <thead><tr><th>Username</th><th>Email</th><th>Role</th><th>Status</th><th>Uploads</th><th>Last sign-in ({{ upload_label }})</th><th></th></tr></thead>
+  <tbody>
+  {% for u in users %}
+    <tr>
+      <td>{{ u.username }}</td><td>{{ u.email }}</td>
+      <td><span class="tag {{ u.role }}">{{ u.role }}</span></td>
+      <td>{{ 'active' if u.is_active_account else 'disabled' }}{% if u.is_locked() %} (locked){% endif %}</td>
+      <td>{{ counts[u.id] }}</td>
+      <td>{{ u.last_login|fmt_dt if u.last_login else '-' }}</td>
+      <td class="right">
+        <form method="post" action="{{ url_for('admin.toggle_role', user_id=u.id) }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="link" type="submit">{{ 'Make analyst' if u.role == 'admin' else 'Make admin' }}</button>
+        </form>
+        <form method="post" action="{{ url_for('admin.reset_password', user_id=u.id) }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="text" name="password" placeholder="new temporary password" aria-label="New temporary password for {{ u.username }}" autocomplete="off" required>
+          <button class="link" type="submit">Reset password</button>
+        </form>
+        {% if u.id != current_user.id %}
+        <form method="post" action="{{ url_for('admin.toggle_active', user_id=u.id) }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="link" type="submit">{{ 'Disable' if u.is_active_account else 'Enable' }}</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

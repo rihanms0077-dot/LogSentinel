@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}{{ upload.original_name }}{% endblock %}
+{% block content %}
+<div class="row between">
+  <h1>{{ upload.original_name }}</h1>
+  <span class="row gap">
+  {% if upload.status == "done" %}
+    <a class="btn secondary small" href="{{ url_for('main.dashboard', upload_id=upload.id) }}">Dashboard</a>
+    <a class="btn secondary small" href="{{ url_for('review.incidents', upload_id=upload.id) }}">Incidents</a>
+    <a class="btn secondary small" href="{{ url_for('investigate.explorer', upload_id=upload.id) }}">Requests</a>
+    <a class="btn secondary small" href="{{ url_for('reports.report_pdf', upload_id=upload.id) }}">PDF report</a>
+    <a class="btn secondary small" href="{{ url_for('reports.findings_csv', upload_id=upload.id) }}">CSV</a>
+    {% if current_user.is_admin %}
+    <form method="post" action="{{ url_for('review.rescan', upload_id=upload.id) }}" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn secondary small" type="submit" title="Scan again using your current IP lists and custom rules">Re-scan</button>
+    </form>
+    {% endif %}
+  {% endif %}
+  {% if current_user.is_admin %}
+  <form method="post" action="{{ url_for('main.delete', upload_id=upload.id) }}" class="inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn danger small" type="submit">Delete</button>
+  </form>
+  {% endif %}
+  </span>
+</div>
+
+<div class="card">
+  <dl class="meta">
+    <dt>SHA-256</dt><dd><code class="hash">{{ upload.sha256 }}</code></dd>
+    <dt>Size</dt><dd>{{ upload.size_bytes|pretty_size }}</dd>
+    <dt>Uploaded</dt><dd>{{ upload.uploaded_at|fmt_dt }} {{ upload_label }} by {{ upload.owner.username }}</dd>
+    {% if upload.status == "done" %}
+    <dt>Log period</dt><dd>{{ upload.period_start|pretty_time }} to {{ upload.period_end|pretty_time }} <span class="muted">({{ time_label }})</span></dd>
+    <dt>Lines</dt><dd>{{ "{:,}".format(upload.total_entries) }} analysed, {{ upload.skipped_lines }} skipped, {{ upload.unique_ips }} unique IPs</dd>
+    {% endif %}
+  </dl>
+</div>
+
+{% if upload.status == "failed" %}
+  <div class="flash error">{{ upload.error }}</div>
+{% else %}
+  <div class="stats">
+    <div class="stat high"><b>{{ upload.high_count }}</b><span>high-risk IPs</span></div>
+    <div class="stat medium"><b>{{ upload.medium_count }}</b><span>medium-risk IPs</span></div>
+    <div class="stat low"><b>{{ upload.low_count }}</b><span>low-risk IPs</span></div>
+    <div class="stat"><b>{{ findings|length }}</b><span>findings</span></div>
+  </div>
+  {% if findings %}
+  <p class="muted">Review: {{ review_counts.confirmed }} confirmed · {{ review_counts.false_positive }} false positive · {{ review_counts.open }} not reviewed.
+  Open a finding to read the evidence and record your decision.</p>
+  {% endif %}
+
+  {% if not findings %}
+    <div class="card center"><p>No suspicious activity was found by the current rules.</p>
+    <p class="muted">That does not prove the log is clean: rules catch known patterns only.</p></div>
+  {% else %}
+  <h2>Risky IP addresses</h2>
+  <div class="card">
+  <table>
+    <thead><tr><th>IP</th><th>Risk</th><th>Score</th><th>Requests</th></tr></thead>
+    <tbody>
+    {% for r in risks %}
+      <tr><td><a href="{{ url_for('investigate.ip_profile', upload_id=upload.id, ip_text=r.ip) }}"><code>{{ r.ip }}</code></a></td><td><span class="tag {{ r.level|lower }}">{{ r.level }}</span></td><td>{{ r.score }}</td><td>{{ "{:,}".format(r.request_count) }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted">Scores count every finding, including ones you mark as false positive. The Incidents page leaves dismissed findings out.</p>
+  </div>
+
+  <h2>Findings</h2>
+  {% for f in findings %}
+  <details class="card finding {{ 'dim' if f.status == 'false_positive' else '' }}" id="finding-{{ f.id }}">
+    <summary>
+      <span class="tag {{ f.severity|lower }}">{{ f.severity }}</span>
+      <b>{{ f.name }}</b> from <code>{{ f.ip }}</code>
+      <span class="muted">· {{ f.count }} request{{ '' if f.count == 1 else 's' }}</span>
+      {% if f.status != "open" %}<span class="tag {{ f.status }}">{{ f.status.replace('_', ' ') }}</span>{% endif %}
+    </summary>
+    <p class="muted"><a href="{{ url_for('investigate.ip_profile', upload_id=upload.id, ip_text=f.ip) }}">Investigate {{ f.ip }}</a> · {{ f.first_seen|pretty_time }} to {{ f.last_seen|pretty_time }}
+      {% if f.mitre_id %} · MITRE ATT&amp;CK {{ f.mitre_id }} ({{ f.mitre_name }}){% endif %}</p>
+    {% for n in f.notes %}<p class="note">{{ n }}</p>{% endfor %}
+    {% set a = advice[f.rule_key] %}
+    <h4>What this is</h4><p>{{ a.what }}</p>
+    <h4>Why it matters</h4><p>{{ a.why }}</p>
+    <h4>How to fix it</h4>
+    <ul>{% for fix in a.fixes %}<li>{{ fix }}</li>{% endfor %}</ul>
+    <h4>Evidence from the log</h4>
+    <pre class="evidence">{% for line in f.evidence %}{{ line }}
+{% endfor %}</pre>
+
+    <div class="review">
+      <h4>Your review</h4>
+      {% if f.review_note %}<p class="note">Note: {{ f.review_note }}</p>{% endif %}
+      <form method="post" action="{{ url_for('review.review_finding', finding_id=f.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="grid3">
+          <label>Decision
+            <select name="status">
+              <option value="open" {{ 'selected' if f.status == 'open' }}>Open (not reviewed)</option>
+              <option value="confirmed" {{ 'selected' if f.status == 'confirmed' }}>Confirmed attack</option>
+              <option value="false_positive" {{ 'selected' if f.status == 'false_positive' }}>False positive (harmless)</option>
+            </select>
+          </label>
+          <label>Note (optional)
+            <input type="text" name="note" maxlength="300" value="{{ f.review_note or '' }}" placeholder="e.g. our own uptime monitor">
+          </label>
+          <button class="btn small" type="submit">Save review</button>
+        </div>
+      </form>
+      {% if current_user.is_admin %}
+      <div class="row gap">
+        <form method="post" action="{{ url_for('review.add_ip_from_finding', finding_id=f.id) }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="kind" value="whitelist">
+          <button class="btn secondary small" type="submit">Whitelist {{ f.ip }}</button>
+        </form>
+        <form method="post" action="{{ url_for('review.add_ip_from_finding', finding_id=f.id) }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="kind" value="blocklist">
+          <button class="btn secondary small" type="submit">Blocklist {{ f.ip }}</button>
+        </form>
+      </div>
+      <p class="muted">List changes apply after you press Re-scan.</p>
+      {% endif %}
+    </div>
+  </details>
+  {% endfor %}
+  {% endif %}
+{% endif %}
+<p><a href="{{ url_for('main.index') }}">&larr; Back to uploads</a></p>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <h1>Sign in</h1>
+  <form method="post" novalidate>
+    {{ form.hidden_tag() }}
+    <label>{{ form.identity.label.text }}{{ form.identity(autofocus=true, autocomplete="username") }}</label>
+    {% for e in form.identity.errors %}<p class="err">{{ e }}</p>{% endfor %}
+    <label>{{ form.password.label.text }}{{ form.password(autocomplete="current-password") }}</label>
+    {% for e in form.password.errors %}<p class="err">{{ e }}</p>{% endfor %}
+    {{ form.submit(class="btn") }}
+  </form>
+  {% if registration_available %}
+  <p class="muted">No account? <a href="{{ url_for('auth.register') }}">Register</a></p>
+  {% else %}
+  <p class="muted">Accounts are created by an administrator. Ask yours for access.</p>
+  {% endif %}
+</div>
+{% endblock %}

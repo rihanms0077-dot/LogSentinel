@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}New scan{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <h1>Upload a log file</h1>
+  <p class="muted">Apache or Nginx "combined" access log, <code>.log</code> or <code>.txt</code>, up to 20 MB.
+  A SHA-256 fingerprint is recorded so you can later prove the file was not changed.</p>
+  <form method="post" enctype="multipart/form-data" novalidate>
+    {{ form.hidden_tag() }}
+    <label>{{ form.logfile.label.text }}{{ form.logfile(accept=".log,.txt") }}</label>
+    {% for e in form.logfile.errors %}<p class="err">{{ e }}</p>{% endfor %}
+    {{ form.submit(class="btn") }}
+  </form>
+  <p class="muted">Don't have a log? Use <code>sample_logs/access.log</code> from the project (simulated data).</p>
+</div>
+{% endblock %}

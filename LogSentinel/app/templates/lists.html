@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}IP lists{% endblock %}
+{% block content %}
+<h1>IP lists</h1>
+<p class="muted">
+<b>Whitelist:</b> addresses you trust (your own server, an uptime monitor). Their requests are ignored by the scan.<br>
+<b>Blocklist:</b> known bad addresses. Any request from them becomes a High finding.<br>
+These lists apply to every scan in the workspace. {% if current_user.is_admin %}After changing them, open a file and press <b>Re-scan</b>.{% else %}Only an administrator can change them.{% endif %}</p>
+
+{% if current_user.is_admin %}
+<div class="card narrow-form">
+  <form method="post" novalidate>
+    {{ form.hidden_tag() }}
+    <div class="two">
+      <div><label>{{ form.ip.label.text }}{{ form.ip(placeholder="203.0.113.7") }}</label>
+        {% for e in form.ip.errors %}<p class="err">{{ e }}</p>{% endfor %}</div>
+      <div><label>{{ form.kind.label.text }}{{ form.kind() }}</label></div>
+    </div>
+    <label>{{ form.note.label.text }}{{ form.note() }}</label>
+    {{ form.submit(class="btn") }}
+  </form>
+</div>
+{% endif %}
+
+{% if entries %}
+<div class="card">
+<table>
+  <thead><tr><th>IP</th><th>List</th><th>Note</th><th>Added ({{ upload_label }})</th>{% if current_user.is_admin %}<th></th>{% endif %}</tr></thead>
+  <tbody>
+  {% for e in entries %}
+    <tr>
+      <td><code>{{ e.ip }}</code></td>
+      <td><span class="tag {{ 'low' if e.kind == 'whitelist' else 'high' }}">{{ e.kind }}</span></td>
+      <td>{{ e.note or '' }}</td>
+      <td>{{ e.created_at|fmt_dt }}</td>
+      {% if current_user.is_admin %}<td class="right">
+        <form method="post" action="{{ url_for('rules.delete_entry', entry_id=e.id) }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="link" type="submit">Remove</button>
+        </form>
+      </td>{% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<div class="card center"><p>Nothing on the lists yet.</p></div>
+{% endif %}
+{% endblock %}

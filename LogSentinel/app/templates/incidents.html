@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Incidents · {{ upload.original_name }}{% endblock %}
+{% block content %}
+<div class="row between">
+  <h1>Incidents: {{ upload.original_name }}</h1>
+  <a class="btn secondary small" href="{{ url_for('main.detail', upload_id=upload.id) }}">Findings and evidence</a>
+</div>
+<p class="muted">An incident is everything one IP address did, in time order. When the same IP scans, guesses passwords and then tries an exploit, that is one attack in several steps, not three unrelated alerts. Findings you marked as false positive are left out.</p>
+
+{% if not incidents %}
+  <div class="card center"><p>No incidents. The current rules found nothing in this file.</p></div>
+{% endif %}
+
+{% for i in incidents %}
+<div class="card incident {{ 'dim' if i.level == 'Dismissed' else '' }}">
+  <div class="row between">
+    <h3><a href="{{ url_for('investigate.ip_profile', upload_id=upload.id, ip_text=i.ip) }}"><code>{{ i.ip }}</code></a></h3>
+    <span class="row gap">
+      {% if i.multi_stage %}<span class="tag multi">Multi-stage attack</span>{% endif %}
+      <span class="tag {{ i.level|lower }}">{{ i.level }}{% if i.level != "Dismissed" %} · {{ i.score }}{% endif %}</span>
+    </span>
+  </div>
+  <p>{{ i.story }}</p>
+  {% if i.possible_compromise %}
+  <div class="alert"><b>Check this first:</b> after failed logins, a login request from this IP got a redirect, which can mean a password was guessed. Review the account and reset its password if unsure.</div>
+  {% endif %}
+  {% if i.phases %}<p class="muted">Stages seen: {{ i.phases|join(' → ') }}</p>{% endif %}
+  {% if i.timeline %}
+  <ul class="steps">
+    {% for f in i.timeline %}
+    <li><b>{{ f.first_seen|pretty_time }}</b> · {{ f.name }} · {{ f.count }} request{{ '' if f.count == 1 else 's' }}
+      <span class="tag {{ f.severity|lower }}">{{ f.severity }}</span>
+      {% if f.status == "confirmed" %}<span class="tag confirmed">confirmed</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% for f in i.dismissed %}
+  <p class="muted">Dismissed as false positive: {{ f.name }}{% if f.review_note %} ({{ f.review_note }}){% endif %}</p>
+  {% endfor %}
+</div>
+{% endfor %}
+<p><a href="{{ url_for('main.index') }}">&larr; Back to uploads</a></p>
+{% endblock %}

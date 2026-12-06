@@ -11,8 +11,12 @@ activity in uploaded web-server logs. Sixth-semester BCA project.
 
 - Register / sign in / sign out. Passwords are hashed. An account locks for
   5 minutes after 5 wrong passwords. All forms have CSRF protection.
-- Roles: the first user is the **admin**; everyone after is an **analyst**.
-  Analysts see only their own uploads; admins manage users.
+- Roles (one shared workspace): the first account is the **admin**. After that
+  there is no public sign-up; the admin creates accounts on the Users page (the
+  person must change the temporary password at first sign-in). **Admins** upload,
+  delete and re-scan logs, manage IP lists, custom rules and accounts. **Analysts**
+  can view every log, finding, dashboard and report, and review findings
+  (confirm or false positive, with a note), but cannot change anything else.
 - Upload an Apache/Nginx access log (.log or .txt, up to 20 MB). A SHA-256
   fingerprint is recorded, the detection engine runs, and the findings are
   saved with evidence, MITRE ATT&CK mapping and recommended fixes.
@@ -64,7 +68,8 @@ then open http://127.0.0.1:5000
 - Each finding includes evidence log lines, a MITRE ATT&CK technique,
   and recommended fixes
 - Generator for **synthetic** test logs with an answer key
-- 118 automated tests (engine and web app)
+- Alerts: a bell link in the top bar when a scan finds High (or Medium) risk IPs, with optional email
+- 147 automated tests (engine and web app)
 
 ## Run it on Windows
 
@@ -81,7 +86,7 @@ You need Python 3.9 or newer and Git.
 3. Check that everything is in place (also runs all the tests):
    `python check_setup.py`
 4. Start the web app: `python run.py`, then open http://127.0.0.1:5000
-   and register. The first account becomes the administrator.
+   and register. The first account becomes the administrator; after that, create accounts from the Users page.
 5. Upload `sample_logs/access.log` or any file from `datasets/`.
 
 Command-line scan (no web app needed):
@@ -91,10 +96,31 @@ Run the tests only: `python -m unittest discover -s tests -v`
 
 If `python` is not recognised, try `py` instead.
 
+## Email alerts (optional)
+
+In-app alerts need no setup. To also send emails (for example through Gmail):
+
+1. In your Google account turn on 2-Step Verification, then create an
+   **app password** (Google Account, Security, App passwords). Use that, never
+   your real password.
+2. In the project folder create a file named `.env` (it is git-ignored, so it is
+   never uploaded) containing:
+   ```
+   MAIL_USERNAME=youraddress@gmail.com
+   MAIL_PASSWORD=the-16-letter-app-password
+   ```
+   Optional: `MAIL_SERVER`, `MAIL_PORT` (default smtp.gmail.com, 587), `MAIL_FROM`,
+   and `APP_BASE_URL` (for example `https://your-site.example`) so emails contain a link.
+3. Restart `python run.py`. In **Settings, Alerts** tick "Also email me" and use
+   "Send me a test email".
+
+Everyone chooses their own alert settings. Emails are sent after a new upload only,
+not after a re-scan.
+
 ## Project layout
 
 ```
-app/             Flask web app (models, login, upload, admin, templates)
+app/             Flask web app (models, login, upload, admin, alerts, templates)
 sentinel/        detection engine (parser, rules, scoring, fixes)
 tools/           synthetic log generator
 tests/           automated tests

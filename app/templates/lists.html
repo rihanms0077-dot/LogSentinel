@@ -1,12 +1,13 @@
 {% extends "base.html" %}
 {% block title %}IP lists{% endblock %}
 {% block content %}
-<h1>Your IP lists</h1>
+<h1>IP lists</h1>
 <p class="muted">
 <b>Whitelist:</b> addresses you trust (your own server, an uptime monitor). Their requests are ignored by the scan.<br>
 <b>Blocklist:</b> known bad addresses. Any request from them becomes a High finding.<br>
-These lists belong to your account. After changing them, open a file and press <b>Re-scan</b>.</p>
+These lists apply to every scan in the workspace. {% if current_user.is_admin %}After changing them, open a file and press <b>Re-scan</b>.{% else %}Only an administrator can change them.{% endif %}</p>
 
+{% if current_user.is_admin %}
 <div class="card narrow-form">
   <form method="post" novalidate>
     {{ form.hidden_tag() }}
@@ -19,11 +20,12 @@ These lists belong to your account. After changing them, open a file and press <
     {{ form.submit(class="btn") }}
   </form>
 </div>
+{% endif %}
 
 {% if entries %}
 <div class="card">
 <table>
-  <thead><tr><th>IP</th><th>List</th><th>Note</th><th>Added ({{ upload_label }})</th><th></th></tr></thead>
+  <thead><tr><th>IP</th><th>List</th><th>Note</th><th>Added ({{ upload_label }})</th>{% if current_user.is_admin %}<th></th>{% endif %}</tr></thead>
   <tbody>
   {% for e in entries %}
     <tr>
@@ -31,18 +33,18 @@ These lists belong to your account. After changing them, open a file and press <
       <td><span class="tag {{ 'low' if e.kind == 'whitelist' else 'high' }}">{{ e.kind }}</span></td>
       <td>{{ e.note or '' }}</td>
       <td>{{ e.created_at|fmt_dt }}</td>
-      <td class="right">
+      {% if current_user.is_admin %}<td class="right">
         <form method="post" action="{{ url_for('rules.delete_entry', entry_id=e.id) }}" class="inline">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button class="link" type="submit">Remove</button>
         </form>
-      </td>
+      </td>{% endif %}
     </tr>
   {% endfor %}
   </tbody>
 </table>
 </div>
 {% else %}
-<div class="card center"><p>Nothing on your lists yet.</p></div>
+<div class="card center"><p>Nothing on the lists yet.</p></div>
 {% endif %}
 {% endblock %}

@@ -89,12 +89,12 @@ class IncidentPageTests(Stage4Base):
         self.assertIn(b"Multi-stage attack", page.data)
         self.assertIn(b"Credential attack", page.data)
 
-    def test_incidents_are_private(self):
-        self.new_client("alice")
-        bob = self.new_client("bob")
+    def test_incidents_need_sign_in_but_analysts_can_view(self):
+        admin = self.new_client("alice")
         carol = self.new_client("carol")
-        location = self.scanned(bob)
-        self.assertEqual(carol.get(location + "/incidents").status_code, 404)
+        location = self.scanned(admin)
+        self.assertEqual(carol.get(location + "/incidents").status_code, 200)
+        self.assertEqual(self.app.test_client().get(location + "/incidents").status_code, 302)
 
 
 class ReviewTests(Stage4Base):
@@ -122,17 +122,19 @@ class ReviewTests(Stage4Base):
         with self.app.app_context():
             self.assertEqual(db.session.get(StoredFinding, fid).status, "open")
 
-    def test_cannot_review_someone_elses_finding(self):
-        self.new_client("alice")
-        bob = self.new_client("bob")
+    def test_analyst_can_review_a_finding_the_admin_uploaded(self):
+        admin = self.new_client("alice")
         carol = self.new_client("carol")
-        self.scanned(bob)
+        self.scanned(admin)
         fid = self.finding_id("192.0.2.88", "sensitive_probe")
         response = carol.post(f"/findings/{fid}/review",
-                              data={"status": "confirmed", "note": ""})
-        self.assertEqual(response.status_code, 404)
+                              data={"status": "confirmed", "note": "checked"})
+        self.assertEqual(response.status_code, 302)
         with self.app.app_context():
-            self.assertEqual(db.session.get(StoredFinding, fid).status, "open")
+            finding = db.session.get(StoredFinding, fid)
+            self.assertEqual((finding.status, finding.review_note), ("confirmed", "checked"))
+            from app.models import User
+            self.assertEqual(finding.reviewed_by_id, User.query.filter_by(username="carol").one().id)
 
     def test_note_is_escaped(self):
         client = self.new_client("alice")
@@ -178,15 +180,18 @@ class IpListTests(Stage4Base):
         with self.app.app_context():
             self.assertEqual(IpListEntry.query.count(), 1)
 
-    def test_lists_are_per_user(self):
-        self.new_client("alice")
-        bob = self.new_client("bob")
+    def test_lists_are_shared_but_only_admin_changes_them(self):
+        admin = self.new_client("alice")
         carol = self.new_client("carol")
-        bob.post("/lists", data={"ip": "10.0.0.5", "kind": "blocklist", "note": ""})
-        self.assertNotIn(b"10.0.0.5", carol.get("/lists").data)
+        admin.post("/lists", data={"ip": "10.0.0.5", "kind": "blocklist", "note": ""})
+        self.assertIn(b"10.0.0.5", carol.get("/lists").data)          # analyst can see it
         with self.app.app_context():
             entry_id = IpListEntry.query.one().id
-        self.assertEqual(carol.post(f"/lists/{entry_id}/delete").status_code, 404)
+        self.assertEqual(carol.post(f"/lists/{entry_id}/delete").status_code, 403)
+        self.assertEqual(carol.post("/lists", data={"ip": "10.0.0.6", "kind": "whitelist",
+                                                    "note": ""}).status_code, 403)
+        with self.app.app_context():
+            self.assertEqual(IpListEntry.query.count(), 1)
 
     def test_quick_add_from_finding_and_delete(self):
         client = self.new_client("alice")
@@ -203,21 +208,17 @@ class IpListTests(Stage4Base):
         self.assertEqual(client.post(f"/findings/{fid}/iplist",
                                      data={"kind": "evil"}).status_code, 400)
 
-    def test_rescan_keeps_reviews_and_only_owner_can_rescan(self):
+    def test_rescan_keeps_reviews_and_only_admin_can_rescan(self):
         admin = self.new_client("alice")
-        bob = self.new_client("bob")
-        location = self.scanned(bob)
+        carol = self.new_client("carol")
+        location = self.scanned(admin)
         fid = self.finding_id("203.0.113.99", "scanner")
-        bob.post(f"/findings/{fid}/review", data={"status": "confirmed", "note": "yes"})
-        bob.post(location + "/rescan")
+        carol.post(f"/findings/{fid}/review", data={"status": "confirmed", "note": "yes"})
+        self.assertEqual(carol.post(location + "/rescan").status_code, 403)
+        admin.post(location + "/rescan")
         with self.app.app_context():
             f = StoredFinding.query.filter_by(ip="203.0.113.99", rule_key="scanner").one()
             self.assertEqual((f.status, f.review_note), ("confirmed", "yes"))
-            count_before = StoredFinding.query.count()
-        page = admin.post(location + "/rescan", follow_redirects=True)   # admin may view, not rescan
-        self.assertIn(b"Only the owner", page.data)
-        with self.app.app_context():
-            self.assertEqual(StoredFinding.query.count(), count_before)
 
 
 class CustomRuleTests(Stage4Base):
@@ -266,22 +267,25 @@ class CustomRuleTests(Stage4Base):
         with self.app.app_context():
             self.assertEqual(CustomRuleRow.query.count(), 0)
 
-    def test_duplicate_name_toggle_delete_and_isolation(self):
-        self.new_client("alice")
-        bob = self.new_client("bob")
+    def test_duplicate_name_toggle_delete_and_analyst_limits(self):
+        admin = self.new_client("alice")
         carol = self.new_client("carol")
-        bob.post("/rules", data=self.RULE)
-        bob.post("/rules", data=self.RULE)
+        admin.post("/rules", data=self.RULE)
+        admin.post("/rules", data=self.RULE)
         with self.app.app_context():
             self.assertEqual(CustomRuleRow.query.count(), 1)
             rule_id = CustomRuleRow.query.one().id
-        self.assertNotIn(b"About page", carol.get("/rules").data)
-        self.assertEqual(carol.post(f"/rules/{rule_id}/toggle").status_code, 404)
-        self.assertEqual(carol.post(f"/rules/{rule_id}/delete").status_code, 404)
-        bob.post(f"/rules/{rule_id}/toggle")
+        self.assertIn(b"About page", carol.get("/rules").data)         # analysts can read rules
+        self.assertEqual(carol.post("/rules", data=dict(self.RULE, name="Other")).status_code, 403)
+        self.assertEqual(carol.post(f"/rules/{rule_id}/toggle").status_code, 403)
+        self.assertEqual(carol.post(f"/rules/{rule_id}/delete").status_code, 403)
+        with self.app.app_context():
+            self.assertEqual(CustomRuleRow.query.count(), 1)
+            self.assertTrue(db.session.get(CustomRuleRow, rule_id).enabled)
+        admin.post(f"/rules/{rule_id}/toggle")
         with self.app.app_context():
             self.assertFalse(db.session.get(CustomRuleRow, rule_id).enabled)
-        bob.post(f"/rules/{rule_id}/delete")
+        admin.post(f"/rules/{rule_id}/delete")
         with self.app.app_context():
             self.assertEqual(CustomRuleRow.query.count(), 0)
 

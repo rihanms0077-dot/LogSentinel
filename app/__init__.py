@@ -21,7 +21,7 @@ def create_app(overrides: dict = None) -> Flask:
     login_manager.init_app(app)
     csrf.init_app(app)
 
-    from . import admin, auth, investigate, main, reports, review, rules, settings
+    from . import admin, alerts, auth, investigate, main, reports, review, rules, settings
     app.register_blueprint(auth.bp)
     app.register_blueprint(main.bp)
     app.register_blueprint(review.bp)
@@ -30,6 +30,7 @@ def create_app(overrides: dict = None) -> Flask:
     app.register_blueprint(settings.bp)
     app.register_blueprint(rules.bp)
     app.register_blueprint(admin.bp)
+    app.register_blueprint(alerts.bp)
 
     with app.app_context():
         from . import models  # noqa: F401  (registers the tables)
@@ -75,6 +76,36 @@ def create_app(overrides: dict = None) -> Flask:
     def fmt_dt(value, pattern="%Y-%m-%d %H:%M"):
         converted = _convert(value)
         return converted.strftime(pattern) if converted else "-"
+
+    from .models import User as _User
+
+    @app.context_processor
+    def registration_context():
+        try:
+            first = db.session.query(db.func.count(_User.id)).scalar() == 0
+        except Exception:
+            first = False
+        return {"registration_available": first or app.config["REGISTRATION_OPEN"]}
+
+    @app.context_processor
+    def alert_context():
+        if not current_user.is_authenticated:
+            return {"unread_alerts": 0}
+        from .models import Alert
+        try:
+            count = Alert.query.filter_by(user_id=current_user.id, is_read=False).count()
+        except Exception:
+            count = 0
+        return {"unread_alerts": count}
+
+    @app.before_request
+    def force_password_change():
+        """An account with a temporary password can only change it (or sign out)."""
+        from flask import redirect, request, url_for
+        if (current_user.is_authenticated and current_user.must_change_pref
+                and request.endpoint not in ("settings.index", "settings.password",
+                                             "auth.logout", "static")):
+            return redirect(url_for("settings.index"))
 
     @app.context_processor
     def time_context():

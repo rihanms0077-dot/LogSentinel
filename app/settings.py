@@ -9,8 +9,10 @@ from sqlalchemy import func
 
 from .extensions import db
 from .forms import EMAIL_PATTERN, password_problem
-from .models import (PAGE_SIZES, ROLE_ADMIN, TEXT_SIZES, THEMES, TIME_MODES,
+from .mailer import mail_configured, send_message
+from .models import (ALERT_LEVELS, PAGE_SIZES, ROLE_ADMIN, TEXT_SIZES, THEMES, TIME_MODES,
                      CustomRuleRow, IpListEntry, LogUpload, User)
+from .permissions import admin_required
 
 import re
 
@@ -43,6 +45,7 @@ def delete_uploads_of(user) -> int:
 def index():
     return render_template("settings.html", themes=THEMES, text_sizes=TEXT_SIZES,
                            time_modes=TIME_MODES, page_sizes=PAGE_SIZES,
+                           mail_ready=mail_configured(current_app.config),
                            upload_count=LogUpload.query.filter_by(user_id=current_user.id).count())
 
 
@@ -80,6 +83,39 @@ def display():
     return _back()
 
 
+@bp.route("/alerts", methods=["POST"])
+@login_required
+def alerts():
+    level = request.form.get("alert_level")
+    if level not in ALERT_LEVELS:
+        flash("That choice is not valid.", "error")
+        return _back()
+    current_user.alert_in_app = request.form.get("alert_in_app") == "on"
+    current_user.alert_email = request.form.get("alert_email") == "on"
+    current_user.alert_level = level
+    db.session.commit()
+    flash("Alert settings saved.", "success")
+    return _back()
+
+
+@bp.route("/alerts/test", methods=["POST"])
+@login_required
+def alerts_test():
+    if not mail_configured(current_app.config):
+        flash("Email is not set up on this server yet (see the README, Email alerts).", "error")
+        return _back()
+    try:
+        send_message(current_app.config, current_user.email,
+                     "[LogSentinel] Test email",
+                     "This is a test from LogSentinel. If you can read it, email alerts work.")
+    except Exception as exc:
+        flash(f"Could not send the test email ({type(exc).__name__}). "
+              "Check the mail settings in your .env file.", "error")
+    else:
+        flash(f"Test email sent to {current_user.email}.", "success")
+    return _back()
+
+
 @bp.route("/password", methods=["POST"])
 @login_required
 def password():
@@ -95,6 +131,7 @@ def password():
         flash(problem, "error")
         return _back()
     current_user.set_password(new)
+    current_user.must_change_password = False
     db.session.commit()
     flash("Password changed.", "success")
     return _back()
@@ -121,7 +158,7 @@ def email():
 
 
 @bp.route("/delete-uploads", methods=["POST"])
-@login_required
+@admin_required
 def delete_uploads():
     if not _password_ok():
         flash("Your current password is wrong.", "error")
@@ -149,11 +186,19 @@ def delete_account():
                   "first, then delete your account.", "error")
             return _back()
     user = db.session.get(User, current_user.id)
-    delete_uploads_of(user)
-    IpListEntry.query.filter_by(user_id=user.id).delete()
-    CustomRuleRow.query.filter_by(user_id=user.id).delete()
+    # The workspace is shared, so logs, lists and rules this account created stay
+    # and are handed to another administrator.
+    heir = (User.query.filter(User.role == ROLE_ADMIN, User.is_active_account.is_(True),
+                              User.id != user.id).order_by(User.id).first())
+    if heir is None:
+        flash("There is no administrator to take over the shared data, so the account "
+              "cannot be deleted.", "error")
+        return _back()
+    for model in (LogUpload, IpListEntry, CustomRuleRow):
+        model.query.filter_by(user_id=user.id).update({"user_id": heir.id})
+    db.session.expire(user)
     db.session.delete(user)
     db.session.commit()
     logout_user()
-    flash("Your account and all of its data were deleted.", "info")
+    flash("Your account was deleted.", "info")
     return redirect(url_for("auth.login"))

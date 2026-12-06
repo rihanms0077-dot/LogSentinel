@@ -2,8 +2,9 @@
 {% block title %}Custom rules{% endblock %}
 {% block content %}
 <h1>Custom detection rules</h1>
-<p class="muted">Add your own rules without writing code. A rule is built from fixed choices (a field, a condition, some text), so nothing you type is ever run as code. Rules apply to your own scans. After adding or changing rules, open a file and press <b>Re-scan</b>.</p>
+<p class="muted">Add your own rules without writing code. A rule is built from fixed choices (a field, a condition, some text), so nothing you type is ever run as code. Rules apply to every scan in the workspace. {% if current_user.is_admin %}After adding or changing rules, open a file and press <b>Re-scan</b>.{% else %}Only an administrator can add or change rules.{% endif %}</p>
 
+{% if current_user.is_admin %}
 <div class="card">
   <form method="post" novalidate>
     {{ form.hidden_tag() }}
@@ -31,11 +32,12 @@
     {{ form.submit(class="btn") }}
   </form>
 </div>
+{% endif %}
 
 {% if rules %}
 <div class="card">
 <table>
-  <thead><tr><th>Rule</th><th>Severity</th><th>Condition</th><th>Status</th><th></th></tr></thead>
+  <thead><tr><th>Rule</th><th>Severity</th><th>Condition</th><th>Status</th>{% if current_user.is_admin %}<th></th>{% endif %}</tr></thead>
   <tbody>
   {% for r in rules %}
     <tr>
@@ -43,7 +45,7 @@
       <td><span class="tag {{ r.severity|lower }}">{{ r.severity }}</span></td>
       <td>{{ r.describe() }}</td>
       <td>{{ 'on' if r.enabled else 'off' }}</td>
-      <td class="right">
+      {% if current_user.is_admin %}<td class="right">
         <form method="post" action="{{ url_for('rules.toggle_rule', rule_id=r.id) }}" class="inline">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button class="link" type="submit">{{ 'Turn off' if r.enabled else 'Turn on' }}</button>
@@ -52,7 +54,7 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button class="link" type="submit">Delete</button>
         </form>
-      </td>
+      </td>{% endif %}
     </tr>
   {% endfor %}
   </tbody>

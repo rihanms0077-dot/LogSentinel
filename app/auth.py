@@ -33,7 +33,7 @@ def register():
         return redirect(url_for("main.index"))
     first_user = db.session.query(func.count(User.id)).scalar() == 0
     if not (first_user or current_app.config["REGISTRATION_OPEN"]):
-        flash("Registration is closed. Ask an administrator for an account.", "error")
+        flash("Sign-up is closed. Ask an administrator to create an account for you.", "error")
         return redirect(url_for("auth.login"))
 
     form = RegisterForm()
@@ -82,6 +82,9 @@ def login():
             user.register_success()
             db.session.commit()
             login_user(user)
+            if user.must_change_pref:
+                flash("Please choose a new password before you continue.", "info")
+                return redirect(url_for("settings.index"))
             return redirect(_safe_next(request.args.get("next")) or url_for("main.index"))
     return render_template("auth/login.html", form=form)
 

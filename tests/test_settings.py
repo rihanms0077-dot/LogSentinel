@@ -173,20 +173,24 @@ class DeletionTests(SettingsBase):
         self.assertEqual(os.listdir(self.app.config["UPLOAD_FOLDER"]), [])
         self.assertTrue(self.user_exists("alice"))
 
-    def test_delete_only_my_uploads(self):
-        self.new_client("alice")
-        bob = self.new_client("bob")
+    def test_delete_only_my_uploads_and_analysts_cannot(self):
+        alice = self.new_client("alice")
+        bob = self.new_client("bob", role="admin")
         carol = self.new_client("carol")
-        self.upload(bob, self.sample_bytes())
-        self.upload(carol, self.sample_bytes() + log_line())
-        carol.post("/settings/delete-uploads", data={"current_password": PASSWORD})
+        self.upload(alice, self.sample_bytes())
+        self.upload(bob, self.sample_bytes() + log_line())
+        self.assertEqual(carol.post("/settings/delete-uploads",
+                                    data={"current_password": PASSWORD}).status_code, 403)
+        with self.app.app_context():
+            self.assertEqual(LogUpload.query.count(), 2)
+        bob.post("/settings/delete-uploads", data={"current_password": PASSWORD})
         with self.app.app_context():
             self.assertEqual(LogUpload.query.count(), 1)
-            self.assertEqual(LogUpload.query.one().owner.username, "bob")
+            self.assertEqual(LogUpload.query.one().owner.username, "alice")
 
     def test_delete_account(self):
         self.new_client("alice")                                  # admin, stays
-        bob = self.new_client("bob")
+        bob = self.new_client("bob", role="admin")
         self.upload(bob, self.sample_bytes())
         bob.post("/lists", data={"ip": "10.0.0.1", "kind": "blocklist", "note": ""})
         bob.post("/settings/delete-account", data={"current_password": PASSWORD, "confirm": "delete"})
@@ -198,10 +202,13 @@ class DeletionTests(SettingsBase):
         self.assertEqual(response.status_code, 302)
         self.assertFalse(self.user_exists("bob"))
         self.assertTrue(self.user_exists("alice"))
-        with self.app.app_context():
-            self.assertEqual(LogUpload.query.count(), 0)
-            self.assertEqual(IpListEntry.query.count(), 0)
-        self.assertEqual(os.listdir(self.app.config["UPLOAD_FOLDER"]), [])
+        with self.app.app_context():                              # shared data goes to the other admin
+            self.assertEqual(LogUpload.query.count(), 1)
+            self.assertEqual(IpListEntry.query.count(), 1)
+            alice_id = User.query.filter_by(username="alice").one().id
+            self.assertEqual(LogUpload.query.one().user_id, alice_id)
+            self.assertEqual(IpListEntry.query.one().user_id, alice_id)
+        self.assertEqual(len(os.listdir(self.app.config["UPLOAD_FOLDER"])), 1)
         self.assertEqual(bob.get("/").status_code, 302)           # signed out
 
     def test_last_admin_cannot_delete_account(self):

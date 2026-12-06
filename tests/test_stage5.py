@@ -30,14 +30,13 @@ class IpProfileTests(Base):
         self.assertIn(b"not a person", page.data)
 
     def test_bad_unknown_and_foreign_ips(self):
-        self.new_client("alice")
-        bob = self.new_client("bob")
+        bob = self.new_client("alice")
         carol = self.new_client("carol")
         location = self.scanned(bob)
         for bad in ("not-an-ip", "999.1.1.1", "203.0.113.7%27", "..%2F..%2Fetc"):
             self.assertEqual(bob.get(f"{location}/ip/{bad}").status_code, 404, bad)
         self.assertEqual(bob.get(f"{location}/ip/198.51.100.250").status_code, 404)
-        self.assertEqual(carol.get(f"{location}/ip/203.0.113.7").status_code, 404)
+        self.assertEqual(carol.get(f"{location}/ip/203.0.113.7").status_code, 200)   # shared workspace
         self.assertEqual(self.app.test_client().get(f"{location}/ip/203.0.113.7").status_code, 302)
 
     def test_log_text_is_escaped_on_profile(self):
@@ -112,13 +111,12 @@ class ExplorerTests(Base):
         self.assertEqual(junk.status_code, 200)
 
     def test_bad_ip_filter_and_privacy(self):
-        self.new_client("alice")
-        bob = self.new_client("bob")
+        bob = self.new_client("alice")
         carol = self.new_client("carol")
         location = self.scanned(bob)
         page = bob.get(f"{location}/requests?ip=not-an-ip").data
         self.assertIn(b"not a valid IP", page)
-        self.assertEqual(carol.get(f"{location}/requests").status_code, 404)
+        self.assertEqual(carol.get(f"{location}/requests").status_code, 200)         # shared workspace
 
     def test_log_text_is_escaped(self):
         client = self.new_client("alice")
@@ -159,13 +157,12 @@ class ReportTests(Base):
         self.assertEqual(client.get(f"{failed}/report.pdf").status_code, 404)
         self.assertEqual(client.get(f"{failed}/findings.csv").status_code, 404)
 
-    def test_reports_are_private(self):
-        self.new_client("alice")
-        bob = self.new_client("bob")
+    def test_reports_need_sign_in_but_analysts_can_download(self):
+        bob = self.new_client("alice")
         carol = self.new_client("carol")
         location = self.scanned(bob)
         for suffix in ("/report.pdf", "/findings.csv"):
-            self.assertEqual(carol.get(location + suffix).status_code, 404)
+            self.assertEqual(carol.get(location + suffix).status_code, 200)
             self.assertEqual(self.app.test_client().get(location + suffix).status_code, 302)
 
     def test_csv_content(self):

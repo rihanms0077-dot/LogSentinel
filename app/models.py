@@ -15,6 +15,7 @@ THEMES = ("system", "light", "dark")
 TEXT_SIZES = ("small", "normal", "large")
 TIME_MODES = ("log", "utc", "ist")
 PAGE_SIZES = (25, 50, 100, 200)
+ALERT_LEVELS = ("high", "medium")
 
 
 def utcnow() -> datetime:
@@ -39,8 +40,14 @@ class User(UserMixin, db.Model):
     compact = db.Column(db.Boolean, nullable=True)
     time_display = db.Column(db.String(10), nullable=True)
     page_size = db.Column(db.Integer, nullable=True)
+    must_change_password = db.Column(db.Boolean, nullable=True)
+    alert_in_app = db.Column(db.Boolean, nullable=True)       # default: on
+    alert_email = db.Column(db.Boolean, nullable=True)        # default: off
+    alert_level = db.Column(db.String(10), nullable=True)     # "high" (default) or "medium"
     uploads = db.relationship("LogUpload", backref="owner", lazy=True,
                               cascade="all, delete-orphan")
+    alerts = db.relationship("Alert", backref="user", lazy=True,
+                             cascade="all, delete-orphan")
 
     def set_password(self, password: str) -> None:
         self.password_hash = generate_password_hash(password)
@@ -71,6 +78,22 @@ class User(UserMixin, db.Model):
     @property
     def time_pref(self) -> str:
         return self.time_display if self.time_display in TIME_MODES else "log"
+
+    @property
+    def must_change_pref(self) -> bool:
+        return bool(self.must_change_password)
+
+    @property
+    def alert_in_app_pref(self) -> bool:
+        return True if self.alert_in_app is None else bool(self.alert_in_app)
+
+    @property
+    def alert_email_pref(self) -> bool:
+        return bool(self.alert_email)
+
+    @property
+    def alert_level_pref(self) -> str:
+        return self.alert_level if self.alert_level in ALERT_LEVELS else "high"
 
     @property
     def page_pref(self) -> int:
@@ -123,6 +146,8 @@ class LogUpload(db.Model):
                                cascade="all, delete-orphan")
     ip_risks = db.relationship("StoredIpRisk", backref="upload", lazy=True,
                                cascade="all, delete-orphan")
+    alerts = db.relationship("Alert", backref="upload", lazy=True,
+                             cascade="all, delete-orphan")
 
     @property
     def summary(self) -> dict:
@@ -213,3 +238,15 @@ class CustomRuleRow(db.Model):
         if self.path_contains:
             text += f" (path contains \"{self.path_contains}\")"
         return text
+
+
+class Alert(db.Model):
+    """A notification for one person: a scan found High (or Medium) risk IPs."""
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    upload_id = db.Column(db.Integer, db.ForeignKey("log_upload.id"), nullable=False, index=True)
+    level = db.Column(db.String(10), nullable=False)          # "High" or "Medium"
+    title = db.Column(db.String(200), nullable=False)
+    message = db.Column(db.String(500), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    is_read = db.Column(db.Boolean, nullable=False, default=False)

@@ -10,17 +10,19 @@
     <a class="btn secondary small" href="{{ url_for('investigate.explorer', upload_id=upload.id) }}">Requests</a>
     <a class="btn secondary small" href="{{ url_for('reports.report_pdf', upload_id=upload.id) }}">PDF report</a>
     <a class="btn secondary small" href="{{ url_for('reports.findings_csv', upload_id=upload.id) }}">CSV</a>
-    {% if upload.user_id == current_user.id %}
+    {% if current_user.is_admin %}
     <form method="post" action="{{ url_for('review.rescan', upload_id=upload.id) }}" class="inline">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="btn secondary small" type="submit" title="Scan again using your current IP lists and custom rules">Re-scan</button>
     </form>
     {% endif %}
   {% endif %}
+  {% if current_user.is_admin %}
   <form method="post" action="{{ url_for('main.delete', upload_id=upload.id) }}" class="inline">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button class="btn danger small" type="submit">Delete</button>
   </form>
+  {% endif %}
   </span>
 </div>
 
@@ -28,7 +30,7 @@
   <dl class="meta">
     <dt>SHA-256</dt><dd><code class="hash">{{ upload.sha256 }}</code></dd>
     <dt>Size</dt><dd>{{ upload.size_bytes|pretty_size }}</dd>
-    <dt>Uploaded</dt><dd>{{ upload.uploaded_at|fmt_dt }} {{ upload_label }}</dd>
+    <dt>Uploaded</dt><dd>{{ upload.uploaded_at|fmt_dt }} {{ upload_label }} by {{ upload.owner.username }}</dd>
     {% if upload.status == "done" %}
     <dt>Log period</dt><dd>{{ upload.period_start|pretty_time }} to {{ upload.period_end|pretty_time }} <span class="muted">({{ time_label }})</span></dd>
     <dt>Lines</dt><dd>{{ "{:,}".format(upload.total_entries) }} analysed, {{ upload.skipped_lines }} skipped, {{ upload.unique_ips }} unique IPs</dd>
@@ -107,7 +109,7 @@
           <button class="btn small" type="submit">Save review</button>
         </div>
       </form>
-      {% if upload.user_id == current_user.id %}
+      {% if current_user.is_admin %}
       <div class="row gap">
         <form method="post" action="{{ url_for('review.add_ip_from_finding', finding_id=f.id) }}" class="inline">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="kind" value="whitelist">

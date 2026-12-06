@@ -1,8 +1,11 @@
-"""Your IP whitelist / blocklist and custom detection rules."""
+"""The workspace IP whitelist / blocklist and custom detection rules.
+
+Everyone can read them; only administrators can change them.
+"""
 
 import ipaddress
 
-from flask import Blueprint, abort, flash, redirect, render_template, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from sentinel import validate_custom_rule
@@ -10,6 +13,7 @@ from sentinel import validate_custom_rule
 from .extensions import db
 from .forms import IpListForm, RuleForm
 from .models import CustomRuleRow, IpListEntry
+from .permissions import admin_required
 
 bp = Blueprint("rules", __name__)
 
@@ -17,9 +21,9 @@ MAX_LIST_ENTRIES = 500
 MAX_RULES = 50
 
 
-def _mine(model, row_id):
+def _get(model, row_id):
     row = db.session.get(model, row_id)
-    if row is None or row.user_id != current_user.id:
+    if row is None:
         abort(404)
     return row
 
@@ -28,36 +32,36 @@ def _mine(model, row_id):
 @login_required
 def lists():
     form = IpListForm()
+    if request.method == "POST" and not current_user.is_admin:
+        abort(403)
     if form.validate_on_submit():
         try:
             ip = str(ipaddress.ip_address(form.ip.data.strip()))
         except ValueError:
             form.ip.errors.append("That is not a valid IPv4 or IPv6 address.")
         else:
-            if IpListEntry.query.filter_by(user_id=current_user.id).count() >= MAX_LIST_ENTRIES:
-                form.ip.errors.append("Your lists are full. Remove some entries first.")
-            elif IpListEntry.query.filter_by(user_id=current_user.id, ip=ip,
-                                             kind=form.kind.data).first():
+            if IpListEntry.query.count() >= MAX_LIST_ENTRIES:
+                form.ip.errors.append("The lists are full. Remove some entries first.")
+            elif IpListEntry.query.filter_by(ip=ip, kind=form.kind.data).first():
                 form.ip.errors.append("That IP is already on this list.")
             else:
                 db.session.add(IpListEntry(user_id=current_user.id, ip=ip,
                                            kind=form.kind.data,
                                            note=(form.note.data or "").strip() or None))
                 db.session.commit()
-                flash(f"{ip} added. Re-scan your files to apply it.", "success")
+                flash(f"{ip} added. Re-scan files to apply it.", "success")
                 return redirect(url_for("rules.lists"))
-    entries = (IpListEntry.query.filter_by(user_id=current_user.id)
-               .order_by(IpListEntry.kind, IpListEntry.ip).all())
+    entries = IpListEntry.query.order_by(IpListEntry.kind, IpListEntry.ip).all()
     return render_template("lists.html", form=form, entries=entries)
 
 
 @bp.route("/lists/<int:entry_id>/delete", methods=["POST"])
-@login_required
+@admin_required
 def delete_entry(entry_id):
-    entry = _mine(IpListEntry, entry_id)
+    entry = _get(IpListEntry, entry_id)
     db.session.delete(entry)
     db.session.commit()
-    flash("Removed. Re-scan your files to apply the change.", "info")
+    flash("Removed. Re-scan files to apply the change.", "info")
     return redirect(url_for("rules.lists"))
 
 
@@ -65,6 +69,8 @@ def delete_entry(entry_id):
 @login_required
 def custom_rules():
     form = RuleForm()
+    if request.method == "POST" and not current_user.is_admin:
+        abort(403)
     if form.validate_on_submit():
         raw = {"name": form.name.data, "severity": form.severity.data,
                "type": form.kind.data, "field": form.field.data,
@@ -77,10 +83,10 @@ def custom_rules():
             form.name.errors.append(str(exc))
         else:
             name = raw["name"].strip()
-            if CustomRuleRow.query.filter_by(user_id=current_user.id).count() >= MAX_RULES:
+            if CustomRuleRow.query.count() >= MAX_RULES:
                 form.name.errors.append(f"You can have at most {MAX_RULES} rules.")
-            elif CustomRuleRow.query.filter_by(user_id=current_user.id, name=name).first():
-                form.name.errors.append("You already have a rule with that name.")
+            elif CustomRuleRow.query.filter_by(name=name).first():
+                form.name.errors.append("A rule with that name already exists.")
             else:
                 is_match = raw["type"] == "match"
                 db.session.add(CustomRuleRow(
@@ -95,16 +101,16 @@ def custom_rules():
                     path_contains=None if is_match else (raw["path_contains"] or "").strip() or None,
                 ))
                 db.session.commit()
-                flash("Rule added. Re-scan your files to apply it.", "success")
+                flash("Rule added. Re-scan files to apply it.", "success")
                 return redirect(url_for("rules.custom_rules"))
-    rows = CustomRuleRow.query.filter_by(user_id=current_user.id).order_by(CustomRuleRow.name).all()
+    rows = CustomRuleRow.query.order_by(CustomRuleRow.name).all()
     return render_template("rules.html", form=form, rules=rows)
 
 
 @bp.route("/rules/<int:rule_id>/toggle", methods=["POST"])
-@login_required
+@admin_required
 def toggle_rule(rule_id):
-    rule = _mine(CustomRuleRow, rule_id)
+    rule = _get(CustomRuleRow, rule_id)
     rule.enabled = not rule.enabled
     db.session.commit()
     flash(f"Rule '{rule.name}' is now {'on' if rule.enabled else 'off'}.", "success")
@@ -112,9 +118,9 @@ def toggle_rule(rule_id):
 
 
 @bp.route("/rules/<int:rule_id>/delete", methods=["POST"])
-@login_required
+@admin_required
 def delete_rule(rule_id):
-    rule = _mine(CustomRuleRow, rule_id)
+    rule = _get(CustomRuleRow, rule_id)
     db.session.delete(rule)
     db.session.commit()
     flash("Rule deleted.", "info")

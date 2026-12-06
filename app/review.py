@@ -10,7 +10,9 @@ from .extensions import db
 from .forms import ReviewForm
 from .incidents import build_incidents
 from .main import _get_upload
+from .permissions import admin_required
 from .models import IpListEntry, StoredFinding, utcnow
+from .alerts import finish_scan
 from .scanner_service import rescan_upload
 
 bp = Blueprint("review", __name__)
@@ -23,7 +25,7 @@ def _get_finding(finding_id: int) -> StoredFinding:
     finding = db.session.get(StoredFinding, finding_id)
     if finding is None:
         abort(404)
-    _get_upload(finding.upload_id)          # 404 unless it is yours (or you are admin)
+    _get_upload(finding.upload_id)
     return finding
 
 
@@ -46,44 +48,39 @@ def review_finding(finding_id):
 
 
 @bp.route("/findings/<int:finding_id>/iplist", methods=["POST"])
-@login_required
+@admin_required
 def add_ip_from_finding(finding_id):
     """One-click: put this finding's IP on your whitelist or blocklist."""
     finding = _get_finding(finding_id)
     kind = request.form.get("kind")
     if kind not in ("whitelist", "blocklist"):
         abort(400)
-    exists = IpListEntry.query.filter_by(user_id=current_user.id, ip=finding.ip,
-                                         kind=kind).first()
+    exists = IpListEntry.query.filter_by(ip=finding.ip, kind=kind).first()
     if exists:
-        flash(f"{finding.ip} is already on your {kind}.", "info")
-    elif IpListEntry.query.filter_by(user_id=current_user.id).count() >= MAX_LIST_ENTRIES:
-        flash("Your lists are full. Remove some entries first.", "error")
+        flash(f"{finding.ip} is already on the {kind}.", "info")
+    elif IpListEntry.query.count() >= MAX_LIST_ENTRIES:
+        flash("The lists are full. Remove some entries first.", "error")
     else:
         db.session.add(IpListEntry(user_id=current_user.id, ip=finding.ip, kind=kind,
                                    note="Added from a finding"))
         db.session.commit()
-        flash(f"{finding.ip} added to your {kind}. Re-scan the file to apply it.",
+        flash(f"{finding.ip} added to the {kind}. Re-scan the file to apply it.",
               "success")
     return redirect(url_for("main.detail", upload_id=finding.upload_id))
 
 
 @bp.route("/uploads/<int:upload_id>/rescan", methods=["POST"])
-@login_required
+@admin_required
 def rescan(upload_id):
     upload = _get_upload(upload_id)
-    if upload.user_id != current_user.id:
-        flash("Only the owner of a file can re-scan it, because lists and rules "
-              "belong to the owner.", "error")
-        return redirect(url_for("main.detail", upload_id=upload.id))
     path = os.path.join(current_app.config["UPLOAD_FOLDER"], upload.stored_name)
     if not os.path.exists(path):
         flash("The stored file is missing, so it cannot be re-scanned.", "error")
         return redirect(url_for("main.detail", upload_id=upload.id))
     rescan_upload(upload, path)
-    db.session.commit()
-    flash("Re-scanned with your current whitelist, blocklist and custom rules. "
-          "Your reviews were kept.", "success")
+    finish_scan(upload, send_email=False)
+    flash("Re-scanned with the current whitelist, blocklist and custom rules. "
+          "Reviews were kept.", "success")
     return redirect(url_for("main.detail", upload_id=upload.id))
 
 

@@ -18,6 +18,7 @@ PASSWORD = "Str0ngPass99"
 
 class AppTestCase(unittest.TestCase):
     csrf = False
+    registration_open = True      # tests sign people up directly; ClosedSignUpTests covers the real default
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
@@ -26,6 +27,8 @@ class AppTestCase(unittest.TestCase):
             "WTF_CSRF_ENABLED": self.csrf,
             "SQLALCHEMY_DATABASE_URI": "sqlite:///" + os.path.join(self.tmp, "t.db").replace("\\", "/"),
             "UPLOAD_FOLDER": os.path.join(self.tmp, "uploads"),
+            "REGISTRATION_OPEN": self.registration_open,
+            "MAIL_USERNAME": "", "MAIL_PASSWORD": "", "MAIL_SYNC": True,   # never email for real in tests
         })
         self.client = self.app.test_client()
 
@@ -45,9 +48,16 @@ class AppTestCase(unittest.TestCase):
         return client.post("/login", data={"identity": name, "password": password},
                            follow_redirects=True)
 
-    def new_client(self, name):
+    def new_client(self, name, role=None):
+        """Sign a person up and in. The first person is the admin, others are analysts
+        unless role="admin" is given (it promotes them straight in the database)."""
         client = self.app.test_client()
         self.register(client, name)
+        if role == "admin":
+            with self.app.app_context():
+                user = User.query.filter_by(username=name).one()
+                user.role = "admin"
+                db.session.commit()
         self.login(client, name)
         return client
 
@@ -213,15 +223,17 @@ class UploadTests(AppTestCase):
 
 
 class AccessControlTests(AppTestCase):
-    def test_users_cannot_see_each_others_uploads(self):
+    def test_analyst_can_view_but_not_change_shared_uploads(self):
         admin = self.new_client("alice")           # first user is the admin
-        bob = self.new_client("bob")
-        carol = self.new_client("carol")
-        location = self.upload(bob, self.sample_bytes()).headers["Location"]
-        self.assertEqual(carol.get(location).status_code, 404)
-        self.assertEqual(carol.post(location + "/delete").status_code, 404)
-        self.assertEqual(admin.get(location).status_code, 200)
-        self.assertNotIn(b"access.log", carol.get("/").data)
+        carol = self.new_client("carol")           # an analyst
+        location = self.upload(admin, self.sample_bytes()).headers["Location"]
+        self.assertEqual(carol.get(location).status_code, 200)
+        self.assertIn(b"access.log", carol.get("/").data)
+        self.assertEqual(carol.post(location + "/delete").status_code, 403)
+        self.assertEqual(self.upload(carol, self.sample_bytes() + b"\n").status_code, 403)
+        self.assertEqual(carol.get("/upload").status_code, 403)
+        with self.app.app_context():
+            self.assertEqual(LogUpload.query.count(), 1)
 
     def test_delete_removes_file_and_rows(self):
         client = self.new_client("alice")
@@ -256,13 +268,12 @@ class DashboardTests(AppTestCase):
         self.assertEqual(client.get("/static/vendor/chart.umd.js").status_code, 200)
         self.assertEqual(client.get("/static/dashboard.js").status_code, 200)
 
-    def test_dashboard_is_private(self):
-        self.new_client("alice")
-        bob = self.new_client("bob")
+    def test_dashboard_needs_sign_in_but_analysts_can_view(self):
+        admin = self.new_client("alice")
         carol = self.new_client("carol")
-        location = self.upload(bob, self.sample_bytes()).headers["Location"]
-        self.assertEqual(carol.get(location + "/dashboard").status_code, 404)
-        self.assertEqual(carol.get(location + "/charts.json").status_code, 404)
+        location = self.upload(admin, self.sample_bytes()).headers["Location"]
+        self.assertEqual(carol.get(location + "/dashboard").status_code, 200)
+        self.assertEqual(carol.get(location + "/charts.json").status_code, 200)
         anonymous = self.app.test_client()
         self.assertEqual(anonymous.get(location + "/charts.json").status_code, 302)
 

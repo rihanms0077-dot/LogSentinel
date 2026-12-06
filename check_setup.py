@@ -70,6 +70,12 @@ PROJECT_FILES = [
     "app/static/settings.js",
     "tests/test_settings.py",
     "tests/test_app.py",
+    "app/permissions.py",
+    "app/alerts.py",
+    "app/mailer.py",
+    "app/templates/alerts.html",
+    "tests/test_alerts.py",
+    "tests/test_roles.py",
 ]
 
 problems = []      # things that must be fixed

@@ -11,6 +11,8 @@ from sentinel.remediation import get_remediation
 from .extensions import db
 from .forms import UploadForm
 from .models import LogUpload, StoredFinding, StoredIpRisk
+from .permissions import admin_required
+from .alerts import finish_scan
 from .scanner_service import scan_upload
 
 bp = Blueprint("main", __name__)
@@ -18,17 +20,11 @@ bp = Blueprint("main", __name__)
 SEVERITY_ORDER = {"High": 0, "Medium": 1, "Low": 2}
 
 
-def _own_uploads():
-    query = LogUpload.query
-    if not current_user.is_admin:
-        query = query.filter_by(user_id=current_user.id)
-    return query
-
-
 def _get_upload(upload_id: int) -> LogUpload:
+    """Shared workspace: any signed-in user may view any upload."""
     upload = db.session.get(LogUpload, upload_id)
-    if upload is None or not (current_user.is_admin or upload.user_id == current_user.id):
-        abort(404)              # same answer for "missing" and "not yours"
+    if upload is None:
+        abort(404)
     return upload
 
 
@@ -56,7 +52,7 @@ def _save_stream(file_storage, folder: str):
 @bp.route("/")
 @login_required
 def index():
-    uploads = _own_uploads().order_by(LogUpload.uploaded_at.desc()).all()
+    uploads = LogUpload.query.order_by(LogUpload.uploaded_at.desc()).all()
     totals = {
         "files": len(uploads),
         "high": sum(u.high_count or 0 for u in uploads),
@@ -67,7 +63,7 @@ def index():
 
 
 @bp.route("/upload", methods=["GET", "POST"])
-@login_required
+@admin_required
 def upload():
     form = UploadForm()
     if form.validate_on_submit():
@@ -90,10 +86,10 @@ def upload():
             flash("That does not look like a text log file.", "error")
             return render_template("upload.html", form=form)
 
-        existing = LogUpload.query.filter_by(user_id=current_user.id, sha256=sha).first()
+        existing = LogUpload.query.filter_by(sha256=sha).first()
         if existing:
             os.remove(path)
-            flash("You already uploaded this exact file (same SHA-256 fingerprint). "
+            flash("This exact file (same SHA-256 fingerprint) was already uploaded. "
                   "Showing the earlier scan.", "info")
             return redirect(url_for("main.detail", upload_id=existing.id))
 
@@ -101,7 +97,7 @@ def upload():
                            stored_name=stored_name, size_bytes=size, sha256=sha)
         db.session.add(record)
         scan_upload(record, path)
-        db.session.commit()
+        finish_scan(record)
 
         if record.status == "failed":
             flash(record.error or "The scan failed.", "error")
@@ -131,7 +127,7 @@ def detail(upload_id):
 
 
 @bp.route("/uploads/<int:upload_id>/delete", methods=["POST"])
-@login_required
+@admin_required
 def delete(upload_id):
     upload = _get_upload(upload_id)
     path = os.path.join(current_app.config["UPLOAD_FOLDER"], upload.stored_name)

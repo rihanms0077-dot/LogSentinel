@@ -11,6 +11,10 @@
     {% for e in form.password.errors %}<p class="err">{{ e }}</p>{% endfor %}
     {{ form.submit(class="btn") }}
   </form>
+  {% if registration_available %}
   <p class="muted">No account? <a href="{{ url_for('auth.register') }}">Register</a></p>
+  {% else %}
+  <p class="muted">Accounts are created by an administrator. Ask yours for access.</p>
+  {% endif %}
 </div>
 {% endblock %}

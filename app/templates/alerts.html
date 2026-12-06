@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Alerts{% endblock %}
+{% block content %}
+<h1>Alerts</h1>
+<p class="muted">You are told here when a scan finds High-risk IPs (your Settings choose the level, and whether you also get an email).</p>
+{% if alerts %}
+<div class="card">
+  <form method="post" action="{{ url_for('alerts.read_all') }}" class="inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="link" type="submit">Mark all as read</button>
+  </form>
+  <ul class="alertlist">
+    {% for a in alerts %}
+    <li class="{{ 'unread' if not a.is_read }}">
+      <span class="tag {{ a.level|lower }}">{{ a.level }}</span>
+      <a href="{{ url_for('alerts.open_alert', alert_id=a.id) }}">{{ a.title }}</a>
+      <div class="muted">{{ a.message }}</div>
+      <div class="muted small">{{ a.created_at|fmt_dt }}</div>
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% else %}
+<div class="card"><p>No alerts yet. They appear after a scan finds a risky IP.</p></div>
+{% endif %}
+{% endblock %}

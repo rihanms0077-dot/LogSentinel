@@ -8,13 +8,16 @@ from .extensions import db
 from .models import CustomRuleRow, IpListEntry, StoredFinding, StoredIpRisk
 
 
-def user_scan_settings(user_id: int):
-    """The user's whitelist, blocklist and enabled custom rules."""
-    entries = IpListEntry.query.filter_by(user_id=user_id).all()
+def workspace_scan_settings():
+    """The shared whitelist, blocklist and enabled custom rules (set by admins)."""
+    entries = IpListEntry.query.order_by(IpListEntry.id).all()
     whitelist = [e.ip for e in entries if e.kind == "whitelist"]
     blocklist = [e.ip for e in entries if e.kind == "blocklist"]
-    rules = [r.to_rule_dict() for r in
-             CustomRuleRow.query.filter_by(user_id=user_id, enabled=True).all()]
+    rules, seen = [], set()
+    for r in CustomRuleRow.query.filter_by(enabled=True).order_by(CustomRuleRow.id).all():
+        if r.name not in seen:                  # the engine needs unique rule names
+            seen.add(r.name)
+            rules.append(r.to_rule_dict())
     return whitelist, blocklist, rules
 
 
@@ -34,7 +37,7 @@ def scan_upload(upload, path: str) -> None:
         upload.skipped_lines = skipped
         return
 
-    whitelist, blocklist, rules = user_scan_settings(upload.user_id)
+    whitelist, blocklist, rules = workspace_scan_settings()
     result = analyze(entries, whitelist=whitelist, blocklist=blocklist,
                      custom_rules=rules, skipped_lines=skipped)
 

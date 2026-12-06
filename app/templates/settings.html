@@ -4,6 +4,10 @@
 <h1>Settings</h1>
 <p class="muted">Signed in as <b>{{ current_user.username }}</b> ({{ current_user.email }}). These settings belong to your account only.</p>
 
+{% if current_user.must_change_password %}
+<div class="card"><p><b>Please choose a new password.</b> An administrator gave you a temporary one. Change it below to continue.</p></div>
+{% endif %}
+
 <div class="card">
   <h2 class="tight">Appearance</h2>
   <form method="post" action="{{ url_for('settings.appearance') }}" id="appearance-form">
@@ -48,6 +52,29 @@
 </div>
 
 <div class="card">
+  <h2 class="tight">Alerts</h2>
+  <form method="post" action="{{ url_for('settings.alerts') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="check"><input type="checkbox" name="alert_in_app" {{ 'checked' if current_user.alert_in_app_pref }}> Show alerts in LogSentinel (the Alerts link in the top bar)</label>
+    <label class="check"><input type="checkbox" name="alert_email" {{ 'checked' if current_user.alert_email_pref }}> Also email me at {{ current_user.email }}</label>
+    <label>Alert me when a scan finds
+      <select name="alert_level">
+        <option value="high" {{ 'selected' if current_user.alert_level_pref == 'high' }}>High-risk IPs only</option>
+        <option value="medium" {{ 'selected' if current_user.alert_level_pref == 'medium' }}>High or Medium risk IPs</option>
+      </select>
+    </label>
+    <p class="muted">{% if mail_ready %}Email is set up on this server.{% else %}Email is not set up on this server yet, so only in-app alerts will arrive (the README explains how to turn email on).{% endif %}</p>
+    <button class="btn" type="submit">Save alert settings</button>
+  </form>
+  {% if mail_ready %}
+  <form method="post" action="{{ url_for('settings.alerts_test') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn secondary small" type="submit">Send me a test email</button>
+  </form>
+  {% endif %}
+</div>
+
+<div class="card">
   <h2 class="tight">Account</h2>
 
   <h3>Change password</h3>
@@ -74,8 +101,9 @@
 </div>
 
 <div class="card danger-zone">
-  <h2 class="tight">Delete data</h2>
+  <h2 class="tight">Delete account</h2>
 
+  {% if current_user.is_admin %}
   <h3>Delete all my uploads</h3>
   <p class="muted">Removes your {{ upload_count }} uploaded log file{{ '' if upload_count == 1 else 's' }} and all their findings. Your account, IP lists and rules stay.</p>
   <form method="post" action="{{ url_for('settings.delete_uploads') }}">
@@ -84,8 +112,9 @@
     <button class="btn danger" type="submit">Delete my uploads</button>
   </form>
 
+  {% endif %}
   <h3>Delete my account</h3>
-  <p class="muted">Removes your account, uploads, IP lists and rules for good. This cannot be undone.</p>
+  <p class="muted">Removes your account for good. {% if current_user.is_admin %}Uploads, IP lists and rules you created are handed to another active admin (you need one to exist).{% else %}Findings you reviewed stay in the workspace.{% endif %} This cannot be undone.</p>
   <form method="post" action="{{ url_for('settings.delete_account') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="two">

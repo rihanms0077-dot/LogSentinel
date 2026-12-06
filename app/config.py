@@ -3,6 +3,12 @@
 import os
 import secrets
 
+try:                                    # read a local .env file if there is one
+    from dotenv import load_dotenv
+    load_dotenv(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env"))
+except ImportError:                     # python-dotenv missing: real environment only
+    pass
+
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 INSTANCE_DIR = os.path.join(BASE_DIR, "instance")
 
@@ -47,4 +53,11 @@ class Config:
     SESSION_COOKIE_SECURE = os.environ.get("SESSION_COOKIE_SECURE", "0") == "1"
     MAX_FAILED_LOGINS = 5                           # then the account locks ...
     LOCK_MINUTES = 5                                # ... for this long
-    REGISTRATION_OPEN = os.environ.get("REGISTRATION_OPEN", "1") == "1"
+    # Email alerts (optional). For Gmail use an "app password", never your real one.
+    MAIL_SERVER = os.environ.get("MAIL_SERVER", "smtp.gmail.com")
+    MAIL_PORT = int(os.environ.get("MAIL_PORT", "587") or 587)
+    MAIL_USERNAME = os.environ.get("MAIL_USERNAME", "")
+    MAIL_PASSWORD = os.environ.get("MAIL_PASSWORD", "")
+    MAIL_FROM = os.environ.get("MAIL_FROM", "")      # defaults to MAIL_USERNAME
+    APP_BASE_URL = os.environ.get("APP_BASE_URL", "")  # used for links inside emails
+    REGISTRATION_OPEN = os.environ.get("REGISTRATION_OPEN", "0") == "1"   # off: admins create accounts

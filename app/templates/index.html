@@ -2,8 +2,8 @@
 {% block title %}Uploads{% endblock %}
 {% block content %}
 <div class="row between">
-  <h1>Your uploads</h1>
-  <a class="btn" href="{{ url_for('main.upload') }}">New scan</a>
+  <h1>Uploads</h1>
+  {% if current_user.is_admin %}<a class="btn" href="{{ url_for('main.upload') }}">New scan</a>{% endif %}
 </div>
 <div class="stats">
   <div class="stat"><b>{{ totals.files }}</b><span>files scanned</span></div>
@@ -14,12 +14,12 @@
 {% if uploads %}
 <div class="card">
 <table>
-  <thead><tr><th>File</th>{% if current_user.is_admin %}<th>Owner</th>{% endif %}<th>Uploaded ({{ upload_label }})</th><th>Lines</th><th>High</th><th>Medium</th><th>Status</th><th></th></tr></thead>
+  <thead><tr><th>File</th><th>Uploaded by</th><th>Uploaded ({{ upload_label }})</th><th>Lines</th><th>High</th><th>Medium</th><th>Status</th><th></th></tr></thead>
   <tbody>
   {% for u in uploads %}
     <tr>
       <td><a href="{{ url_for('main.detail', upload_id=u.id) }}">{{ u.original_name }}</a></td>
-      {% if current_user.is_admin %}<td>{{ u.owner.username }}</td>{% endif %}
+      <td>{{ u.owner.username }}</td>
       <td>{{ u.uploaded_at|fmt_dt }}</td>
       <td>{{ "{:,}".format(u.total_entries or 0) }}</td>
       <td>{{ u.high_count or 0 }}</td>
@@ -32,6 +32,7 @@
 </table>
 </div>
 {% else %}
-<div class="card center"><p>No uploads yet.</p><a class="btn" href="{{ url_for('main.upload') }}">Upload your first log</a></div>
+<div class="card center"><p>No uploads yet.</p>
+{% if current_user.is_admin %}<a class="btn" href="{{ url_for('main.upload') }}">Upload your first log</a>{% else %}<p class="muted">An administrator uploads the logs. They will appear here.</p>{% endif %}</div>
 {% endif %}
 {% endblock %}

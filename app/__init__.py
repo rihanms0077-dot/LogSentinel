@@ -17,6 +17,10 @@ def create_app(overrides: dict = None) -> Flask:
 
     os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
 
+    if app.config.get("TRUST_PROXY"):        # hosted behind one proxy: use the real visitor address
+        from werkzeug.middleware.proxy_fix import ProxyFix
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+
     db.init_app(app)
     login_manager.init_app(app)
     csrf.init_app(app)
@@ -130,6 +134,18 @@ def create_app(overrides: dict = None) -> Flask:
             "Content-Security-Policy",
             "default-src 'self'; style-src 'self'; script-src 'self'; "
             "img-src 'self' data:; frame-ancestors 'none'")
+        return response
+
+    @app.errorhandler(429)
+    def too_many(error):
+        wait = getattr(error, "description", "") or ""
+        extra = f" Try again in about {wait} seconds." if str(wait).isdigit() else ""
+        response = app.make_response(render_template(
+            "error.html", code=429,
+            message="Too many requests from your address." + extra))
+        response.status_code = 429
+        if str(wait).isdigit():
+            response.headers["Retry-After"] = str(wait)
         return response
 
     @app.errorhandler(403)

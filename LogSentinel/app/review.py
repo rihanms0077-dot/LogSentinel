@@ -12,6 +12,7 @@ from .incidents import build_incidents
 from .main import _get_upload
 from .permissions import admin_required
 from .models import IpListEntry, StoredFinding, utcnow
+from .alerts import finish_scan
 from .scanner_service import rescan_upload
 
 bp = Blueprint("review", __name__)
@@ -77,7 +78,7 @@ def rescan(upload_id):
         flash("The stored file is missing, so it cannot be re-scanned.", "error")
         return redirect(url_for("main.detail", upload_id=upload.id))
     rescan_upload(upload, path)
-    db.session.commit()
+    finish_scan(upload, send_email=False)
     flash("Re-scanned with the current whitelist, blocklist and custom rules. "
           "Reviews were kept.", "success")
     return redirect(url_for("main.detail", upload_id=upload.id))

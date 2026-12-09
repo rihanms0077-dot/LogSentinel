@@ -5,6 +5,7 @@ from flask import (Blueprint, current_app, flash, redirect, render_template,
 from flask_login import current_user, login_required, login_user, logout_user
 from sqlalchemy import func
 
+from .ratelimit import rate_limit
 from .extensions import db
 from .forms import LoginForm, RegisterForm
 from .models import ROLE_ADMIN, ROLE_ANALYST, User
@@ -28,6 +29,7 @@ def _safe_next(target):
 
 
 @bp.route("/register", methods=["GET", "POST"])
+@rate_limit("register", 10, 3600)
 def register():
     if current_user.is_authenticated:
         return redirect(url_for("main.index"))
@@ -57,6 +59,7 @@ def register():
 
 
 @bp.route("/login", methods=["GET", "POST"])
+@rate_limit("login", 30, 600)
 def login():
     if current_user.is_authenticated:
         return redirect(url_for("main.index"))

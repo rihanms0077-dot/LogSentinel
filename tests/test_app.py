@@ -18,6 +18,7 @@ PASSWORD = "Str0ngPass99"
 
 class AppTestCase(unittest.TestCase):
     csrf = False
+    ratelimit_enabled = False     # off so tests can log in many times; test_ratelimit turns it on
     registration_open = True      # tests sign people up directly; ClosedSignUpTests covers the real default
 
     def setUp(self):
@@ -28,7 +29,8 @@ class AppTestCase(unittest.TestCase):
             "SQLALCHEMY_DATABASE_URI": "sqlite:///" + os.path.join(self.tmp, "t.db").replace("\\", "/"),
             "UPLOAD_FOLDER": os.path.join(self.tmp, "uploads"),
             "REGISTRATION_OPEN": self.registration_open,
-            "MAIL_USERNAME": "", "MAIL_PASSWORD": "", "MAIL_SYNC": True,   # never email for real in tests
+            "MAIL_USERNAME": "", "MAIL_PASSWORD": "", "MAIL_SYNC": True,
+            "RATELIMIT_ENABLED": self.ratelimit_enabled,   # never email for real in tests
         })
         self.client = self.app.test_client()
 

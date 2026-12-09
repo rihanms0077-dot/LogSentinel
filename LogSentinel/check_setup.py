@@ -71,6 +71,13 @@ PROJECT_FILES = [
     "tests/test_settings.py",
     "tests/test_app.py",
     "app/permissions.py",
+    "app/alerts.py",
+    "app/ratelimit.py",
+    "app/static/confirm.js",
+    "tests/test_ratelimit.py",
+    "app/mailer.py",
+    "app/templates/alerts.html",
+    "tests/test_alerts.py",
     "tests/test_roles.py",
 ]
 

@@ -8,6 +8,7 @@ from flask_login import current_user, login_required
 
 from sentinel.remediation import get_remediation
 
+from .ratelimit import rate_limit
 from .extensions import db
 from .forms import UploadForm
 from .models import LogUpload, StoredFinding, StoredIpRisk
@@ -63,6 +64,7 @@ def index():
 
 
 @bp.route("/upload", methods=["GET", "POST"])
+@rate_limit("upload", 12, 60)
 @admin_required
 def upload():
     form = UploadForm()
@@ -107,6 +109,38 @@ def upload():
     return render_template("upload.html", form=form)
 
 
+class _Source:
+    """Lets _save_stream read a file on disk like an uploaded file."""
+    def __init__(self, handle):
+        self.stream = handle
+
+
+@bp.route("/demo", methods=["POST"])
+@rate_limit("demo", 6, 60)
+@admin_required
+def load_demo():
+    """Scan the built-in simulated log, so the app can be shown without any file."""
+    sample = os.path.join(os.path.dirname(current_app.root_path), "sample_logs", "access.log")
+    if not os.path.isfile(sample):
+        flash("The demo log (sample_logs/access.log) was not found on this server.", "error")
+        return redirect(url_for("main.index"))
+    with open(sample, "rb") as handle:
+        stored_name, path, size, sha, _head = _save_stream(
+            _Source(handle), current_app.config["UPLOAD_FOLDER"])
+    existing = LogUpload.query.filter_by(sha256=sha).first()
+    if existing:
+        os.remove(path)
+        flash("The demo data is already loaded. Showing it.", "info")
+        return redirect(url_for("main.detail", upload_id=existing.id))
+    record = LogUpload(user_id=current_user.id, original_name="demo_access.log",
+                       stored_name=stored_name, size_bytes=size, sha256=sha)
+    db.session.add(record)
+    scan_upload(record, path)
+    finish_scan(record)
+    flash("Demo data loaded: simulated attacks from the built-in sample log.", "success")
+    return redirect(url_for("main.detail", upload_id=record.id))
+
+
 @bp.route("/uploads/<int:upload_id>")
 @login_required
 def detail(upload_id):
@@ -133,9 +167,10 @@ def delete(upload_id):
     path = os.path.join(current_app.config["UPLOAD_FOLDER"], upload.stored_name)
     if os.path.exists(path):
         os.remove(path)
+    name = upload.original_name
     db.session.delete(upload)
     db.session.commit()
-    flash("Upload and its results were deleted.", "info")
+    flash(f"{name} and its results were deleted.", "info")
     return redirect(url_for("main.index"))
 
 

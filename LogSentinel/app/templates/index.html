@@ -14,7 +14,7 @@
 {% if uploads %}
 <div class="card">
 <table>
-  <thead><tr><th>File</th><th>Uploaded by</th><th>Uploaded ({{ upload_label }})</th><th>Lines</th><th>High</th><th>Medium</th><th>Status</th><th></th></tr></thead>
+  <thead><tr><th>File</th><th>Uploaded by</th><th>Uploaded ({{ upload_label }})</th><th>Lines</th><th>High</th><th>Medium</th><th>Status</th><th></th>{% if current_user.is_admin %}<th></th>{% endif %}</tr></thead>
   <tbody>
   {% for u in uploads %}
     <tr>
@@ -26,6 +26,12 @@
       <td>{{ u.medium_count or 0 }}</td>
       <td><span class="tag {{ u.status }}">{{ u.status }}</span></td>
       <td class="right"><a href="{{ url_for('main.detail', upload_id=u.id) }}">Findings</a>{% if u.status == "done" %} · <a href="{{ url_for('main.dashboard', upload_id=u.id) }}">Dashboard</a>{% endif %}</td>
+      {% if current_user.is_admin %}<td class="right">
+        <form method="post" action="{{ url_for('main.delete', upload_id=u.id) }}" class="inline" data-confirm="Delete {{ u.original_name }} and all its findings? This cannot be undone.">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn danger small" type="submit" aria-label="Delete {{ u.original_name }}">Delete</button>
+        </form>
+      </td>{% endif %}
     </tr>
   {% endfor %}
   </tbody>
@@ -33,6 +39,11 @@
 </div>
 {% else %}
 <div class="card center"><p>No uploads yet.</p>
-{% if current_user.is_admin %}<a class="btn" href="{{ url_for('main.upload') }}">Upload your first log</a>{% else %}<p class="muted">An administrator uploads the logs. They will appear here.</p>{% endif %}</div>
+{% if current_user.is_admin %}<a class="btn" href="{{ url_for('main.upload') }}">Upload your first log</a>
+<form method="post" action="{{ url_for('main.load_demo') }}" class="inline">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button class="btn secondary" type="submit">Or load demo data</button>
+</form>
+<p class="muted">Demo data is a simulated log with fake attackers, so you can try everything straight away.</p>{% else %}<p class="muted">An administrator uploads the logs. They will appear here.</p>{% endif %}</div>
 {% endif %}
 {% endblock %}

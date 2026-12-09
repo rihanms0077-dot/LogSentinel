@@ -11,6 +11,10 @@
     {% for e in form.logfile.errors %}<p class="err">{{ e }}</p>{% endfor %}
     {{ form.submit(class="btn") }}
   </form>
-  <p class="muted">Don't have a log? Use <code>sample_logs/access.log</code> from the project (simulated data).</p>
+  <p class="muted">Don't have a log?</p>
+  <form method="post" action="{{ url_for('main.load_demo') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn secondary" type="submit">Load the built-in demo log</button>
+  </form>
 </div>
 {% endblock %}

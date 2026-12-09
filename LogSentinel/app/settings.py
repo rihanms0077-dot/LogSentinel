@@ -7,9 +7,11 @@ from flask import (Blueprint, current_app, flash, redirect, render_template,
 from flask_login import current_user, login_required, logout_user
 from sqlalchemy import func
 
+from .ratelimit import rate_limit
 from .extensions import db
 from .forms import EMAIL_PATTERN, password_problem
-from .models import (PAGE_SIZES, ROLE_ADMIN, TEXT_SIZES, THEMES, TIME_MODES,
+from .mailer import mail_configured, send_message
+from .models import (ALERT_LEVELS, PAGE_SIZES, ROLE_ADMIN, TEXT_SIZES, THEMES, TIME_MODES,
                      CustomRuleRow, IpListEntry, LogUpload, User)
 from .permissions import admin_required
 
@@ -44,6 +46,7 @@ def delete_uploads_of(user) -> int:
 def index():
     return render_template("settings.html", themes=THEMES, text_sizes=TEXT_SIZES,
                            time_modes=TIME_MODES, page_sizes=PAGE_SIZES,
+                           mail_ready=mail_configured(current_app.config),
                            upload_count=LogUpload.query.filter_by(user_id=current_user.id).count())
 
 
@@ -78,6 +81,40 @@ def display():
     current_user.page_size = size
     db.session.commit()
     flash("Display settings saved.", "success")
+    return _back()
+
+
+@bp.route("/alerts", methods=["POST"])
+@login_required
+def alerts():
+    level = request.form.get("alert_level")
+    if level not in ALERT_LEVELS:
+        flash("That choice is not valid.", "error")
+        return _back()
+    current_user.alert_in_app = request.form.get("alert_in_app") == "on"
+    current_user.alert_email = request.form.get("alert_email") == "on"
+    current_user.alert_level = level
+    db.session.commit()
+    flash("Alert settings saved.", "success")
+    return _back()
+
+
+@bp.route("/alerts/test", methods=["POST"])
+@rate_limit("test-email", 5, 600)
+@login_required
+def alerts_test():
+    if not mail_configured(current_app.config):
+        flash("Email is not set up on this server yet (see the README, Email alerts).", "error")
+        return _back()
+    try:
+        send_message(current_app.config, current_user.email,
+                     "[LogSentinel] Test email",
+                     "This is a test from LogSentinel. If you can read it, email alerts work.")
+    except Exception as exc:
+        flash(f"Could not send the test email ({type(exc).__name__}). "
+              "Check the mail settings in your .env file.", "error")
+    else:
+        flash(f"Test email sent to {current_user.email}.", "success")
     return _back()
 
 

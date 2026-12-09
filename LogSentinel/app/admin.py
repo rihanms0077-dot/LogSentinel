@@ -3,6 +3,7 @@ import re
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 
+from .ratelimit import rate_limit
 from .extensions import db
 from .forms import EMAIL_PATTERN, password_problem
 from .models import ROLE_ADMIN, ROLE_ANALYST, LogUpload, User
@@ -57,6 +58,7 @@ def toggle_active(user_id):
 
 
 @bp.route("/users/create", methods=["POST"])
+@rate_limit("create-user", 30, 600)
 @admin_required
 def create_user():
     username = request.form.get("username", "").strip().lower()

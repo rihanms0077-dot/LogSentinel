@@ -7,6 +7,7 @@ from flask import (Blueprint, current_app, flash, redirect, render_template,
 from flask_login import current_user, login_required, logout_user
 from sqlalchemy import func
 
+from .ratelimit import rate_limit
 from .extensions import db
 from .forms import EMAIL_PATTERN, password_problem
 from .mailer import mail_configured, send_message
@@ -99,6 +100,7 @@ def alerts():
 
 
 @bp.route("/alerts/test", methods=["POST"])
+@rate_limit("test-email", 5, 600)
 @login_required
 def alerts_test():
     if not mail_configured(current_app.config):

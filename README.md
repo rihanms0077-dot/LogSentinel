@@ -56,6 +56,21 @@ python run.py
 ```
 then open http://127.0.0.1:5000
 
+## Screenshots
+
+All screenshots use simulated data (fake attackers from reserved test IP ranges).
+
+| | |
+|---|---|
+| ![Dashboard](docs/screenshots/05-dashboard.png) | ![Dashboard, dark theme](docs/screenshots/12-dashboard-dark.png) |
+| Dashboard with charts and fixes | Same dashboard, dark theme |
+| ![Findings](docs/screenshots/03-findings.png) | ![Incidents](docs/screenshots/06-incidents.png) |
+| Findings with evidence and review | Incident timeline per attacker |
+| ![IP profile](docs/screenshots/07-ip-profile.png) | ![Alerts](docs/screenshots/08-alerts.png) |
+| One IP's full profile | Alerts after a scan |
+| ![Settings](docs/screenshots/11-settings.png) | ![Mobile](docs/screenshots/13-mobile-findings.png) |
+| Settings (theme, alerts, account) | Phone screen |
+
 ## What works now
 
 - Parses Apache / Nginx "combined" access logs
@@ -69,7 +84,10 @@ then open http://127.0.0.1:5000
   and recommended fixes
 - Generator for **synthetic** test logs with an answer key
 - Alerts: a bell link in the top bar when a scan finds High (or Medium) risk IPs, with optional email
-- 147 automated tests (engine and web app)
+- Delete scans straight from the Uploads list (with an "are you sure?" prompt)
+- "Load demo data" button: scans the built-in simulated log, no file needed
+- Rate limiting on login, register, upload, test email and create-account requests (HTTP 429 when exceeded)
+- 158 automated tests (engine and web app)
 
 ## Run it on Windows
 
@@ -129,6 +147,20 @@ datasets/        more synthetic practice logs with answer keys
 run.py           starts the web app
 run_scan.py      command-line scan
 ```
+
+## Settings for hosting (environment variables)
+
+| Name | What it does |
+|---|---|
+| `SECRET_KEY` | Signs login sessions. Set a long random value on a host. |
+| `DATABASE_URL` | PostgreSQL address on a host. Leave empty locally (SQLite is used). |
+| `MAIL_USERNAME`, `MAIL_PASSWORD` | Turn on email alerts (see above). |
+| `APP_BASE_URL` | Your site's address, used for links inside emails. |
+| `TRUST_PROXY=1` | Set on a host behind a proxy so rate limiting sees each visitor's real address. |
+| `RATELIMIT_ENABLED=0` | Switches rate limiting off (not recommended online). |
+| `REGISTRATION_OPEN=1` | Allows public sign-up. Off by default: the admin creates accounts. |
+
+Rate limits are counted in memory per server process, so run one process (or accept looser limits with several).
 
 ## Limits (stated honestly)
 

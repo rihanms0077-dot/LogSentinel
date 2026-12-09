@@ -3,6 +3,7 @@
 import os
 import sys
 import unittest
+import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_app
@@ -172,6 +173,48 @@ class PermissionMatrixTests(test_app.AppTestCase):
         with self.app.app_context():
             self.assertEqual(LogUpload.query.count(), 1)
         self.assertIn(response.status_code, (200, 302))
+
+
+class DeleteFromListTests(test_app.AppTestCase):
+    def test_admin_deletes_from_the_uploads_list_with_a_confirm_prompt(self):
+        admin = self.new_client("alice")
+        analyst = self.new_client("carol")
+        location = self.upload(admin, self.sample_bytes()).headers["Location"]
+        upload_id = location.rstrip("/").split("/")[-1]
+        page = admin.get("/").data
+        self.assertIn(f"/uploads/{upload_id}/delete".encode(), page)
+        self.assertIn(b'data-confirm="Delete access.log', page)
+        self.assertIn(b"confirm.js", page)
+        self.assertNotIn(b"/delete", analyst.get("/").data)          # analysts get no button
+        self.assertEqual(admin.get("/static/confirm.js").status_code, 200)
+        response = admin.post(f"/uploads/{upload_id}/delete", follow_redirects=True)
+        self.assertIn(b"access.log and its results were deleted", response.data)
+        with self.app.app_context():
+            self.assertEqual(LogUpload.query.count(), 0)
+
+
+class DemoDataTests(test_app.AppTestCase):
+    def test_admin_loads_demo_once_and_analyst_cannot(self):
+        admin = self.new_client("alice")
+        analyst = self.new_client("carol")
+        self.assertIn(b"load demo data", admin.get("/").data.lower())
+        self.assertEqual(analyst.post("/demo").status_code, 403)
+        response = admin.post("/demo", follow_redirects=True)
+        self.assertIn(b"Demo data loaded", response.data)
+        with self.app.app_context():
+            up = LogUpload.query.one()
+            self.assertEqual((up.original_name, up.status), ("demo_access.log", "done"))
+            self.assertGreater(up.high_count, 0)
+        again = admin.post("/demo", follow_redirects=True)
+        self.assertIn(b"already loaded", again.data)
+        with self.app.app_context():
+            self.assertEqual(LogUpload.query.count(), 1)
+
+    def test_missing_demo_file_is_handled(self):
+        admin = self.new_client("alice")
+        with unittest.mock.patch("os.path.isfile", return_value=False):
+            response = admin.post("/demo", follow_redirects=True)
+        self.assertIn(b"was not found", response.data)
 
 
 if __name__ == "__main__":

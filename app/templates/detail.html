@@ -18,7 +18,7 @@
     {% endif %}
   {% endif %}
   {% if current_user.is_admin %}
-  <form method="post" action="{{ url_for('main.delete', upload_id=upload.id) }}" class="inline">
+  <form method="post" action="{{ url_for('main.delete', upload_id=upload.id) }}" class="inline" data-confirm="Delete {{ upload.original_name }} and all its findings? This cannot be undone.">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button class="btn danger small" type="submit">Delete</button>
   </form>

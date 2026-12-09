@@ -60,4 +60,6 @@ class Config:
     MAIL_PASSWORD = os.environ.get("MAIL_PASSWORD", "")
     MAIL_FROM = os.environ.get("MAIL_FROM", "")      # defaults to MAIL_USERNAME
     APP_BASE_URL = os.environ.get("APP_BASE_URL", "")  # used for links inside emails
+    RATELIMIT_ENABLED = os.environ.get("RATELIMIT_ENABLED", "1") != "0"
+    TRUST_PROXY = os.environ.get("TRUST_PROXY", "0") == "1"   # set to 1 on a host behind a proxy
     REGISTRATION_OPEN = os.environ.get("REGISTRATION_OPEN", "0") == "1"   # off: admins create accounts
